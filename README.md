@@ -50,9 +50,11 @@ Configuration : copier `.env.example` en `.env` (non versionné) et renseigner `
 
 ## Publication (GitHub Pages)
 
-Le site est publié sur GitHub Pages depuis le dépôt public `SocialGouv/domifa-rgaa-dsfr` : `.github/workflows/pages.yml`
-lance `node build.mjs` à chaque push sur `main` (sans lecture de Grist) et déploie `public/`. Pour publier : commiter,
-puis `npm run publier`. Le script pousse un commit instantané de `HEAD`, sans l’historique ni les emails du dépôt GitLab.
+Le site est en ligne sur <https://socialgouv.github.io/domifa-rgaa-dsfr/>, servi par GitHub Pages depuis la branche
+`gh-pages` du dépôt public `SocialGouv/domifa-rgaa-dsfr`. GitHub Actions est désactivé sur ce dépôt par l’organisation :
+le site est construit sur le poste, pas par GitHub. Pour publier : commiter, puis `npm run publier` (ou
+`./publier-github.sh --grist` pour relire Grist avant de construire). Le script pousse un instantané de `HEAD` sur `main`
+et le site construit sur `gh-pages`, sans l’historique ni les emails du dépôt GitLab.
 Le dépôt étant public, ne rien y versionner de personnel : `lib/ara-import.mjs` retire l’email des auditrices, et une
 capture Ara qui montre un compte réel doit être masquée avant publication. La page porte une balise `noindex`.
 
