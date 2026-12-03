@@ -764,19 +764,61 @@
       try { const r = await fetch("/api/suivi", { cache: "no-store" }); if (r.ok && (r.headers.get("content-type") || "").includes("json")) return { server: true, suivi: await r.json() }; } catch (e) {}
     }
     const publie = await lire("suivi.json", "suivi");
+    Object.assign(publie, assainir(publie));
     // document Grist partagé en lecture publique (data/grist-public.json) : la page le lit en direct, sans clé
     if (publie.gristPublic) {
-      try { Object.assign(publie, await lireGrist(publie.gristPublic), { grist: new Date().toISOString(), gristDirect: true }); }
+      try { Object.assign(publie, await lireGrist(publie.gristPublic), { grist: new Date().toISOString(), gristDirect: true, gristEcriture: await gristEcriture(publie.gristPublic) }); }
       catch (e) { console.warn("Grist illisible, suivi publié utilisé :", e.message); }
     }
     return { server: false, suivi: publie };
   }
   // Lecture du suivi dans Grist : mêmes tables et mêmes colonnes que lib/grist.mjs (à tenir en accord avec lui).
+  const G_TABLES = { items: ["Remarques", [["s", "Statut"], ["c", "Chantier"]], true], tk: ["Tickets", [["todo", "A_faire", 1], ["tests", "Verifications", 1]], false],
+    rc: ["Recette", [["s", "Statut"], ["acc", "Acceptation", 1], ["draft", "Brouillon"], ["pret", "Pret"]], true], ch: ["Chantiers", [["s", "Etat"]], true] };
+  const G_JOURNAL = [["at", "Date"], ["id", "Ticket"], ["s", "Statut"], ["who", "Auteur"], ["note", "Note"], ["tests", "Verifications", 1], ["acc", "Acceptation", 1]];
+  const G_PARAMS = ["obj", "p80pin", "notion"];
+  const txt = v => (v === null || v === undefined ? "" : String(v));
+  const G_LUES = {}; // dernières lignes connues de Grist, par table puis par clé : sert à n'envoyer que ce qui a changé
+  // Le document est-il ouvert en écriture au public ? Si oui, la page y enregistre le suivi, sans clé.
+  async function gristEcriture({ server, doc }) {
+    const r = await fetch(`${server}/api/docs/${encodeURIComponent(doc)}`, { cache: "no-store" });
+    return r.ok && ["editors", "owners"].includes((await r.json()).access);
+  }
+  /** Envoie à Grist les entrées du suivi qui diffèrent de ce qu'on y a lu. Rien n'est jamais supprimé. Renvoie le nombre de lignes envoyées. */
+  window.__RGAA_GRIST_ECRIRE = async function (S, journal) {
+    const { server, doc } = window.__RGAA.suivi.gristPublic, envoi = {}, maintenant = new Date().toISOString();
+    const meme = (x, y) => y && Object.keys(x).every(c => c === "Maj" || txt(x[c]) === txt(y[c]));
+    const prevoir = (t, f) => { if (!meme(f, G_LUES[t]?.[f.Cle])) (envoi[t] ??= []).push(f); };
+    for (const [sec, [t, cols, atPropre]] of Object.entries(G_TABLES)) for (const [k, v] of Object.entries(S[sec] || {})) {
+      const reste = { ...(v || {}) }, f = { Cle: k }; delete reste.at;
+      for (const [p, col, estJson] of cols) {
+        const x = reste[p];
+        if (x === undefined) f[col] = ""; else if (estJson) f[col] = JSON.stringify(x); else if (typeof x === "string") f[col] = x; else continue;
+        delete reste[p];
+      }
+      f.Autres = Object.keys(reste).length ? JSON.stringify(reste) : "";
+      f.Maj = (atPropre && v?.at) || maintenant;
+      prevoir(t, f);
+    }
+    for (const sec of G_PARAMS) for (const [k, v] of Object.entries(S[sec] || {})) prevoir("Parametres", { Cle: `${sec}:${k}`, Valeur: JSON.stringify(v), Maj: maintenant });
+    for (const e of journal || []) {
+      const f = { Cle: `${e.at}|${e.id}` };
+      for (const [p, col, estJson] of G_JOURNAL) f[col] = estJson ? JSON.stringify(e[p] || {}) : txt(e[p]);
+      if (!G_LUES.Journal_recette?.[f.Cle]) (envoi.Journal_recette ??= []).push(f);
+    }
+    let n = 0;
+    for (const [t, lignes] of Object.entries(envoi)) for (let i = 0; i < lignes.length; i += 200) {
+      const lot = lignes.slice(i, i + 200);
+      const r = await fetch(`${server}/api/docs/${encodeURIComponent(doc)}/tables/${t}/records`, { method: "PUT", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ records: lot.map(f => ({ require: { Cle: f.Cle }, fields: f })) }) });
+      if (!r.ok) throw new Error(`Grist ${t} : HTTP ${r.status}`);
+      for (const f of lot) (G_LUES[t] ??= {})[f.Cle] = f;
+      n += lot.length;
+    }
+    return n;
+  };
   async function lireGrist({ server, doc }) {
-    const TABLES = { items: ["Remarques", [["s", "Statut"], ["c", "Chantier"]], true], tk: ["Tickets", [["todo", "A_faire", 1], ["tests", "Verifications", 1]], false],
-      rc: ["Recette", [["s", "Statut"], ["acc", "Acceptation", 1], ["draft", "Brouillon"], ["pret", "Pret"]], true], ch: ["Chantiers", [["s", "Etat"]], true] };
-    const JOURNAL = [["at", "Date"], ["id", "Ticket"], ["s", "Statut"], ["who", "Auteur"], ["note", "Note"], ["tests", "Verifications", 1], ["acc", "Acceptation", 1]];
-    const txt = v => (v === null || v === undefined ? "" : String(v));
+    const TABLES = G_TABLES, JOURNAL = G_JOURNAL;
     const json = (x, defaut) => { try { return JSON.parse(x); } catch (e) { return defaut; } };
     const table = async t => {
       const r = await fetch(`${server}/api/docs/${encodeURIComponent(doc)}/tables/${t}/records`, { cache: "no-store" });
@@ -785,6 +827,7 @@
     };
     const noms = [...Object.values(TABLES).map(d => d[0]), "Parametres", "Journal_recette"];
     const lues = Object.fromEntries(await Promise.all(noms.map(async t => [t, await table(t)])));
+    for (const t of noms) G_LUES[t] = Object.fromEntries(lues[t].map(f => [txt(f.Cle), f]));
     const S = { items: {}, tk: {}, rc: {}, ch: {}, obj: {}, p80pin: {}, notion: {}, maj: {}, recette: [] };
     for (const [sec, [t, cols, atPropre]] of Object.entries(TABLES)) for (const f of lues[t]) {
       const v = f.Autres ? json(f.Autres, {}) : {};
@@ -798,7 +841,39 @@
     }
     S.recette = lues.Journal_recette.map(f => Object.fromEntries(JOURNAL.map(([p, col, estJson]) => [p, estJson ? json(txt(f[col]) || "{}", {}) : txt(f[col])])))
       .sort((x, y) => x.at.localeCompare(y.at));
-    return S;
+    return assainir(S);
+  }
+  // Le document Grist peut être modifiable par n'importe qui : on ne garde que des valeurs de la forme attendue
+  // (statuts connus, identifiants simples, dates ISO, booléens). Tout le reste est écarté avant d'atteindre la page.
+  function assainir(S) {
+    const cle = k => typeof k === "string" && /^[\w.:-]{1,80}$/.test(k) && !["__proto__", "constructor", "prototype"].includes(k);
+    const iso = v => typeof v === "string" && /^\d{4}-\d{2}-\d{2}T[\d:.]{5,15}Z$/.test(v);
+    const parmi = (v, liste) => liste.includes(v) ? v : undefined;
+    const ident = v => typeof v === "string" && /^[a-z0-9-]{1,40}$/.test(v) ? v : undefined;
+    const texte = (v, max) => typeof v === "string" ? v.slice(0, max) : undefined;
+    const cases = (o, valeur) => Object.fromEntries(Object.entries(o && typeof o === "object" && !Array.isArray(o) ? o : {})
+      .filter(([k]) => /^\d{1,3}$/.test(k)).map(([k, v]) => [k, valeur(v)]).filter(([, v]) => v !== undefined));
+    const bool = v => typeof v === "boolean" ? v : undefined, essai = v => parmi(v, ["", "ok", "ko"]);
+    const garder = (o, f) => { const r = {}; for (const [k, v] of Object.entries(o || {})) { if (!cle(k) || !v || typeof v !== "object") continue; const x = f(v); for (const p of Object.keys(x)) if (x[p] === undefined) delete x[p]; r[k] = x; } return r; };
+    const RC = ["", "cours", "ok", "ko"], ESPACES = ["domifa", "mon"];
+    const out = {
+      items: garder(S.items, v => ({ s: parmi(v.s, ["a-faire", "a-qualifier", "en-cours", "a-verifier", "corrige", "ecarte"]), c: ident(v.c), at: iso(v.at) ? v.at : undefined })),
+      tk: garder(S.tk, v => ({ todo: cases(v.todo, bool), tests: cases(v.tests, essai) })),
+      rc: garder(S.rc, v => ({ s: parmi(v.s, RC), acc: cases(v.acc, bool), draft: texte(v.draft, 5000), pret: iso(v.pret) ? v.pret : undefined, at: iso(v.at) ? v.at : undefined })),
+      ch: garder(S.ch, v => ({ s: parmi(v.s, ["", "na", "obsolete"]), at: iso(v.at) ? v.at : undefined })),
+      obj: {}, p80pin: {}, notion: {}, maj: {}, recette: [],
+    };
+    for (const e of ESPACES) {
+      const o = S.obj?.[e]; if (typeof o === "number" && o >= 0 && o <= 100) out.obj[e] = Math.round(o);
+      const pin = S.p80pin?.[e]; if (Array.isArray(pin)) out.p80pin[e] = pin.map(ident).filter(Boolean).slice(0, 30);
+    }
+    for (const [k, v] of Object.entries(S.notion || {})) if (cle(k) && typeof v === "string" && /^https:\/\/[\w.-]+\/[^\s"'<>]{0,300}$/.test(v)) out.notion[k] = v;
+    for (const [k, v] of Object.entries(S.maj || {})) if (cle(k) && iso(v)) out.maj[k] = v;
+    for (const e of Array.isArray(S.recette) ? S.recette : []) {
+      if (!e || !iso(e.at) || typeof e.id !== "string" || !/^[A-Z]{2,6}-[\d.]{1,8}$/.test(e.id)) continue;
+      out.recette.push({ at: e.at, id: e.id, s: parmi(e.s, RC) ?? "", who: texte(e.who, 80) ?? "", note: texte(e.note, 5000) ?? "", tests: cases(e.tests, essai), acc: cases(e.acc, bool) });
+    }
+    return out;
   }
   const date = iso => iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" }) : "";
   function echec(e) {
@@ -881,9 +956,16 @@ function setSpace(sp) {
 const KEY = "rgaa-domifa-suivi-v1";
 let S = { items: {} };
 try { S = JSON.parse(localStorage.getItem(KEY)) || S; } catch (e) {}
-let SERVER = false, saveTimer = null;
+let SERVER = false, GRIST_DIRECT = false, saveTimer = null;
 const save = () => {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  if (GRIST_DIRECT) { // page publiée, document Grist ouvert en écriture : on y envoie ce qui a changé
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => window.__RGAA_GRIST_ECRIRE(S, S.rcLog || [])
+      .then(n => { if (n) setSync(`Suivi enregistré dans Grist à ${new Date().toLocaleTimeString("fr-FR")} : visible par toute l'équipe.`, false, "info"); })
+      .catch(e => setSync("Enregistrement dans Grist impossible (" + e.message + ") : la modification reste dans ce navigateur.", false)), 800);
+    return;
+  }
   if (!SERVER) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => fetch("/api/suivi", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(S) })
@@ -894,7 +976,7 @@ const save = () => {
 const setSync = (msg, ok, type = "warning") => { const e = document.getElementById("sync"); if (!e) return; e.textContent = ok ? "" : msg; e.className = "sync-msg sync-" + type; e.closest(".sync-bar").hidden = ok; };
 async function init() {
   // suivi chargé par l'amorçage : serveur local (data/suivi.json) ou suivi.json publié, tous deux synchronisés avec Grist
-  const { recette = [], gristEtat, publie, grist, gristDirect, gristPublic, maj, ...srv } = BOOT.suivi;
+  const { recette = [], gristEtat, publie, grist, gristDirect, gristEcriture, gristPublic, maj, ...srv } = BOOT.suivi;
   srv.items ??= {};
   const loc = S, quand = iso => new Date(iso).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
   // l'entrée la plus récente gagne (rattrape un suivi fait dans ce navigateur)
@@ -907,9 +989,13 @@ async function init() {
     document.querySelectorAll(".srv-only").forEach(e => e.hidden = false);
     const g = document.getElementById("grist-etat"); if (g) g.textContent = "Grist : " + (gristEtat || "non configuré");
   } else {
-    S = { ...loc, ...srv, items: srv.items, rcLog: loc.rcLog || [] }; save();
+    // notes de recette de ce navigateur pas encore dans le journal lu (Grist ou suivi publié)
+    const dejaNotees = new Set(recette.map(e => `${e.at}|${e.id}`));
+    S = { ...loc, ...srv, items: srv.items, rcLog: (loc.rcLog || []).filter(e => !dejaNotees.has(`${e.at}|${e.id}`)) };
+    GRIST_DIRECT = !!(gristDirect && gristEcriture); save();
     RC_LOG = [...recette, ...(S.rcLog || [])];
     const d = grist || publie;
+    if (GRIST_DIRECT) setSync(`Suivi partagé dans Grist, lu le ${quand(d)}. Vos modifications sont enregistrées dans Grist pour toute l'équipe.`, false, "info"); else
     setSync(`${gristDirect ? "Suivi lu en direct dans Grist" : grist ? "Suivi synchronisé avec Grist" : "Version publiée"}${d ? " le " + quand(d) : ""}. Les modifications que vous faites ici restent dans votre navigateur : faites-les dans Grist pour les partager.`, false, "info");
   }
   route();
