@@ -9,7 +9,7 @@
 //   POST /api/grist    synchronise data/suivi.json avec Grist (aussi fait au démarrage et après chaque enregistrement)
 //   POST /api/refresh  retélécharge les rapports Ara puis recalcule
 //   GET  /md/<espace>/<fichier>.md  briefs Markdown compacts (exports/, régénérés au démarrage et à chaque PUT /api/suivi)
-//   POST /api/analyse  relit les mises en prod (gh) et le code de ../domifa, archive une analyse dans data/historique/
+//   POST /api/analyse  relit les mises en prod (gh, glab) et le code de ../domifa-pic, archive une analyse dans data/historique/
 // Écoute uniquement sur 127.0.0.1 : rien n'est exposé sur le réseau.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";

@@ -23,7 +23,7 @@ npm run grist          # synchronise data/suivi.json avec Grist (deux sens) ; gr
 npm run build          # site statique dans public/ (ce que publie GitLab Pages)
 npm run refresh        # retélécharge les rapports Ara puis construit
 npm run md             # briefs Markdown pour Claude dans exports/<espace>/ (non versionnés)
-npm run analyse        # état en production d'après le code de ../domifa (git + déploiements, nécessite gh)
+npm run analyse        # état en production d'après le code de ../domifa-pic (git + mises en prod GitHub puis GitLab : gh et glab)
 npm run sync:ultra11y  # recopie l'audit ultra11y depuis ../domifa/docs/audits/a11y-portail-usagers
 ```
 
@@ -84,4 +84,4 @@ dans le navigateur de la personne : la faire dans Grist (ou avec `npm start`) po
 | `data/rgaa-criteres.json` | Texte officiel RGAA 4.1.2 (tests et méthodologie des 106 critères) |
 | `lib/notion.mjs` | Export des tickets vers Notion (CSV, ZIP ou API ; clé dans `NOTION_TOKEN`, jamais versionnée) |
 
-Le code de DomiFa n'est jamais modifié depuis cet outil : les corrections se font dans le dépôt `domifa`.
+Le code de DomiFa n'est jamais modifié depuis cet outil : les corrections se font dans le dépôt `domifa` (GitLab, cloné dans `../domifa-pic` ; `DOMIFA_DIR` pour un autre emplacement).
