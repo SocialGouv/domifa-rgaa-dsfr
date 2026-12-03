@@ -763,7 +763,42 @@
     if (location.protocol.startsWith("http")) {
       try { const r = await fetch("/api/suivi", { cache: "no-store" }); if (r.ok && (r.headers.get("content-type") || "").includes("json")) return { server: true, suivi: await r.json() }; } catch (e) {}
     }
-    return { server: false, suivi: await lire("suivi.json", "suivi") };
+    const publie = await lire("suivi.json", "suivi");
+    // document Grist partagé en lecture publique (data/grist-public.json) : la page le lit en direct, sans clé
+    if (publie.gristPublic) {
+      try { Object.assign(publie, await lireGrist(publie.gristPublic), { grist: new Date().toISOString(), gristDirect: true }); }
+      catch (e) { console.warn("Grist illisible, suivi publié utilisé :", e.message); }
+    }
+    return { server: false, suivi: publie };
+  }
+  // Lecture du suivi dans Grist : mêmes tables et mêmes colonnes que lib/grist.mjs (à tenir en accord avec lui).
+  async function lireGrist({ server, doc }) {
+    const TABLES = { items: ["Remarques", [["s", "Statut"], ["c", "Chantier"]], true], tk: ["Tickets", [["todo", "A_faire", 1], ["tests", "Verifications", 1]], false],
+      rc: ["Recette", [["s", "Statut"], ["acc", "Acceptation", 1], ["draft", "Brouillon"], ["pret", "Pret"]], true], ch: ["Chantiers", [["s", "Etat"]], true] };
+    const JOURNAL = [["at", "Date"], ["id", "Ticket"], ["s", "Statut"], ["who", "Auteur"], ["note", "Note"], ["tests", "Verifications", 1], ["acc", "Acceptation", 1]];
+    const txt = v => (v === null || v === undefined ? "" : String(v));
+    const json = (x, defaut) => { try { return JSON.parse(x); } catch (e) { return defaut; } };
+    const table = async t => {
+      const r = await fetch(`${server}/api/docs/${encodeURIComponent(doc)}/tables/${t}/records`, { cache: "no-store" });
+      if (!r.ok) throw new Error(`${t} : HTTP ${r.status}`);
+      return (await r.json()).records.map(x => x.fields).filter(f => f.Cle);
+    };
+    const noms = [...Object.values(TABLES).map(d => d[0]), "Parametres", "Journal_recette"];
+    const lues = Object.fromEntries(await Promise.all(noms.map(async t => [t, await table(t)])));
+    const S = { items: {}, tk: {}, rc: {}, ch: {}, obj: {}, p80pin: {}, notion: {}, maj: {}, recette: [] };
+    for (const [sec, [t, cols, atPropre]] of Object.entries(TABLES)) for (const f of lues[t]) {
+      const v = f.Autres ? json(f.Autres, {}) : {};
+      for (const [p, col, estJson] of cols) { const x = txt(f[col]); if (x === "") continue; if (!estJson) v[p] = x; else { const o = json(x); if (o !== undefined) v[p] = o; } }
+      if (f.Maj) { if (atPropre) v.at = txt(f.Maj); else S.maj[`${sec}:${f.Cle}`] = txt(f.Maj); }
+      S[sec][txt(f.Cle)] = v;
+    }
+    for (const f of lues.Parametres) {
+      const cle = txt(f.Cle), i = cle.indexOf(":"), sec = cle.slice(0, i), val = json(txt(f.Valeur));
+      if (["obj", "p80pin", "notion"].includes(sec) && val !== undefined) { S[sec][cle.slice(i + 1)] = val; if (f.Maj) S.maj[cle] = txt(f.Maj); }
+    }
+    S.recette = lues.Journal_recette.map(f => Object.fromEntries(JOURNAL.map(([p, col, estJson]) => [p, estJson ? json(txt(f[col]) || "{}", {}) : txt(f[col])])))
+      .sort((x, y) => x.at.localeCompare(y.at));
+    return S;
   }
   const date = iso => iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" }) : "";
   function echec(e) {
@@ -859,7 +894,7 @@ const save = () => {
 const setSync = (msg, ok, type = "warning") => { const e = document.getElementById("sync"); if (!e) return; e.textContent = ok ? "" : msg; e.className = "sync-msg sync-" + type; e.closest(".sync-bar").hidden = ok; };
 async function init() {
   // suivi chargé par l'amorçage : serveur local (data/suivi.json) ou suivi.json publié, tous deux synchronisés avec Grist
-  const { recette = [], gristEtat, publie, grist, maj, ...srv } = BOOT.suivi;
+  const { recette = [], gristEtat, publie, grist, gristDirect, gristPublic, maj, ...srv } = BOOT.suivi;
   srv.items ??= {};
   const loc = S, quand = iso => new Date(iso).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
   // l'entrée la plus récente gagne (rattrape un suivi fait dans ce navigateur)
@@ -875,7 +910,7 @@ async function init() {
     S = { ...loc, ...srv, items: srv.items, rcLog: loc.rcLog || [] }; save();
     RC_LOG = [...recette, ...(S.rcLog || [])];
     const d = grist || publie;
-    setSync(`${grist ? "Suivi synchronisé avec Grist" : "Version publiée"}${d ? " le " + quand(d) : ""}. Les modifications que vous faites ici restent dans votre navigateur : faites-les dans Grist pour les partager.`, false, "info");
+    setSync(`${gristDirect ? "Suivi lu en direct dans Grist" : grist ? "Suivi synchronisé avec Grist" : "Version publiée"}${d ? " le " + quand(d) : ""}. Les modifications que vous faites ici restent dans votre navigateur : faites-les dans Grist pour les partager.`, false, "info");
   }
   route();
   window.__RGAA_PRET?.();
