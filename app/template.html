@@ -2243,7 +2243,8 @@ document.addEventListener("click", e => { if (e.target.closest("#sig-open")) sig
 const rcTouch = id => { rcS(id).at = new Date().toISOString(); save(); };
 document.addEventListener("click", e => {
   if (!e.target.closest("#tk")) return;
-  const f = e.target.closest("[data-rcf]"); if (f) { RC_F = f.dataset.rcf === "" || RC_F === f.dataset.rcf ? null : f.dataset.rcf; TK_SEL = null; rTk(); return; }
+  const f = e.target.closest("[data-rcf]"); if (f) { const k = f.dataset.rcf; RC_F = k === "" || (RC_F === k && !f.classList.contains("fr-tag")) ? null : k; TK_SEL = null; rTk();
+    history.replaceState(null, "", "#" + SPACE + "/" + (TK_VUE === "po" ? "recette" : "tickets") + (TK_SEL ? "/" + TK_SEL : "")); $(`.tk-etats [data-rcf="${k}"]`)?.focus(); return; }
   const g = e.target.closest("[data-rcg]"); if (g) { RC_G = g.dataset.rcg; rRc(); return; }
   const x = e.target.closest("[data-rctest]"); if (x) { const [id, i, k] = x.dataset.rctest.split("|"); tkS(id).tests[i] = k; rcTouch(id); rRc(); return; }
   const sv = e.target.closest("[data-rcsave]"); if (sv) rcSave(sv.dataset.rcsave);
