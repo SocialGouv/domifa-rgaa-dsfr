@@ -624,6 +624,11 @@
 </section>
 
 <!-- ================= LIVRAISONS ================= -->
+<section class="view" id="v-modifs">
+  <h1>Dernières modifications</h1>
+  <p class="fr-text--lead">Ce qui a changé dans le suivi : statuts des remarques, recette des tickets, notes et bugs signalés.</p>
+  <div id="modifs"></div>
+</section>
 <section class="view" id="v-livraisons">
   <h1>Suivi des livraisons</h1>
   <p class="fr-text--lead">Ce que chaque mise en production a corrigé, critère par critère, et l'effet sur le taux de conformité.</p>
@@ -991,7 +996,7 @@ const save = () => {
         .then(n => {
           for (const k of envoyees) delete S.attente[k]; // enregistrées : Grist fait foi désormais
           try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
-          if (n || envoyees.length || notes) setSync(`Suivi enregistré dans Grist à ${new Date().toLocaleTimeString("fr-FR")} : visible par toute l'équipe.`, false, "info");
+          setSync("", true);
         })
         .catch(e => setSync("Enregistrement dans Grist impossible (" + e.message + ") : la modification est gardée dans ce navigateur et sera renvoyée au prochain chargement.", false));
     }, 800);
@@ -1008,7 +1013,7 @@ const setSync = (msg, ok, type = "warning") => { const e = document.getElementBy
 async function init() {
   // suivi chargé par l'amorçage : serveur local (data/suivi.json) ou suivi.json publié, tous deux synchronisés avec Grist
   const { recette = [], signalements = [], gristEtat, publie, grist, gristDirect, gristEcriture, gristPublic, maj, ...srv } = BOOT.suivi;
-  srv.items ??= {};
+  srv.items ??= {}; MAJ = maj || {};
   const loc = S, quand = iso => new Date(iso).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
   // l'entrée la plus récente gagne (rattrape un suivi fait dans ce navigateur)
   Object.entries(loc.items || {}).forEach(([k, v]) => { if (!srv.items[k] || (v.at || "") > (srv.items[k].at || "")) srv.items[k] = v; });
@@ -1035,7 +1040,7 @@ async function init() {
     RC_LOG = [...recette, ...(S.rcLog || [])]; SIG = [...signalements, ...S.sigLog];
     const d = grist || publie;
     const nAtt = Object.keys(attente).length, gardees = nAtt ? ` ${nAtt} modification(s) faite(s) ici attendent d'être enregistrées dans Grist : elles sont gardées dans ce navigateur.` : "";
-    if (GRIST_DIRECT) setSync(`Suivi partagé dans Grist, lu le ${quand(d)}. Vos modifications sont enregistrées dans Grist pour toute l'équipe.`, false, "info"); else
+    if (GRIST_DIRECT) setSync("", true); else
     setSync(gardees.trimStart() + (gardees ? " " : "") + `${gristDirect ? "Suivi lu en direct dans Grist" : grist ? "Suivi synchronisé avec Grist" : "Version publiée"}${d ? " le " + quand(d) : ""}. Les modifications que vous faites ici sont gardées dans ce navigateur, pas partagées : faites-les dans Grist pour les partager.`, false, "info");
   }
   route();
@@ -1065,7 +1070,7 @@ function auditRate(src) {
 
 /* ---------- navigation : trois vues (PO, auditrice, dév), chacune avec son menu ---------- */
 const ROLES = {
-  po: { label: "Suivi", home: "suivi", nav: [["suivi", "Critères"], ["recette", "Tickets"], ["livraisons", "Suivi des livraisons"]] },
+  po: { label: "Suivi", home: "suivi", nav: [["suivi", "Critères"], ["recette", "Tickets"], ["livraisons", "Suivi des livraisons"], ["modifs", "Dernières modifications"]] },
 };
 let ROLE = (() => { try { const r = localStorage.getItem("rgaa-role"); return ROLES[r] ? r : "po"; } catch (e) { return "po"; } })();
 function setRole(r) {
@@ -1088,12 +1093,12 @@ function route() {
   if (v === "tickets") v = "recette";
   const navKey = { synthese: "pilotage", plan: "chantiers", criteres: "matrice", reglages: "pilotage" }[v] || v;
   const g = ALIAS[v] || v;
-  const GROUPS = { suivi: ["suivi"], pilotage: ["pilotage"], reglages: ["plan"], couverture: ["couverture"], matrice: ["matrice"], livraisons: ["livraisons"], tickets: ["tickets"],
+  const GROUPS = { suivi: ["suivi"], pilotage: ["pilotage"], reglages: ["plan"], couverture: ["couverture"], matrice: ["matrice"], livraisons: ["livraisons"], modifs: ["modifs"], tickets: ["tickets"],
     remarques: ["remarques"], chantiers: ["chantiers"], grille: ["grille"], corriger: ["corriger"] };
   const grp = GROUPS[g] || GROUPS[ROLES[ROLE].home];
   $$("#nav a").forEach(a => { a.setAttribute("href", "#" + SPACE + "/" + a.dataset.v); a.dataset.v === navKey ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
   $$(".view").forEach(s => s.classList.toggle("on", grp.includes(s.id.slice(2))));
-  const R = { suivi: rSuivi, pilotage: rPilot, synthese: rSyn, plan: rPlan, couverture: rCov, matrice: rMx, livraisons: rLiv, remarques: rIt, tickets: rTickets, chantiers: rCh, grille: rGrille, corriger: rDev };
+  const R = { suivi: rSuivi, pilotage: rPilot, synthese: rSyn, plan: rPlan, couverture: rCov, matrice: rMx, livraisons: rLiv, modifs: rModifs, remarques: rIt, tickets: rTickets, chantiers: rCh, grille: rGrille, corriger: rDev };
   grp.forEach(k => R[k]());
   const h = $("#v-" + grp[0] + " h1"); if (h && document.activeElement?.closest?.("#nav, #role-switch")) { h.setAttribute("tabindex", "-1"); h.focus(); }
 }
@@ -2078,7 +2083,27 @@ const OUTILS = [
 const outilsDe = txt => { const seen = new Set(), r = OUTILS.filter(([re, nom]) => re.test(txt) && !seen.has(nom) && seen.add(nom)); return r.length > 1 ? r.filter(([, nom]) => nom !== "Navigateur") : r; };
 const outilAide = txt => outilsDe(txt).map(([, nom, aide]) => `<details class="rc-aide"><summary>${esc(nom)}</summary><p>${esc(aide)}</p></details>`).join("");
 const RC_ST = { "": ["À recetter", "rc-st-todo", "fr-icon-time-line"], cours: ["En cours", "rc-st-cours", "fr-icon-refresh-line"], ok: ["Validé", "rc-st-ok", "fr-icon-check-line"], ko: ["Refusé", "rc-st-ko", "fr-icon-close-line"] };
-let SIG = []; // bugs signalés en recette, hors audit : { at, sp, titre, page, crit, desc, who }
+let SIG = [], MAJ = {}; // MAJ : date de dernière modification des entrées sans date propre ({ "tk:MON-3.3": iso })
+function rModifs() {
+  const tks = Object.fromEntries((DATA.tickets || []).filter(t => t.espace === SPACE).map(t => [t.id, t])), its = Object.fromEntries(ITEMS().map(i => [i.id, i]));
+  const tkDe = crit => Object.values(tks).find(t => t.critere === crit && t.verdict !== "rien");
+  const lien = t => t ? `<a href="#${SPACE}/recette/${encodeURIComponent(t.id)}">${esc(t.critere)} · ${esc(t.titre)}</a>` : "";
+  const E = [];
+  for (const [id, v] of Object.entries(S.items || {})) { const i = its[id]; if (i && v.at) E.push({ at: v.at, type: "Remarque", quoi: `${esc(id)} : ${esc(ST[v.s || "a-faire"] || v.s)}`, t: tkDe(i.crit) }); }
+  for (const [id, v] of Object.entries(S.rc || {})) { const t = tks[id]; if (t && v.at) E.push({ at: v.at, type: "Ticket", quoi: esc(ETATS[tkEtat(t)]?.[0] || ""), t }); }
+  for (const [k, at] of Object.entries(MAJ)) { const t = k.startsWith("tk:") && tks[k.slice(3)]; if (!t) continue; const r = Object.values(tkS(t.id).tests || {}), n = x => r.filter(y => y === x).length;
+    E.push({ at, type: "Vérifications", quoi: `${n("ok")} OK, ${n("ko")} KO sur ${t.tests.length}`, t }); }
+  for (const e of RC_LOG) { const t = tks[e.id]; if (t) E.push({ at: e.at, type: "Note de recette", quoi: esc(e.note).replace(/\n/g, "<br>") + (e.who ? ` <span class="muted">(${esc(e.who)})</span>` : ""), t }); }
+  for (const e of SIG) if (e.sp === SPACE) E.push({ at: e.at, type: "Bug signalé", quoi: `<strong>${esc(e.titre)}</strong> · ${esc(e.page)}${e.who ? ` <span class="muted">(${esc(e.who)})</span>` : ""}` });
+  E.sort((a, b) => b.at.localeCompare(a.at));
+  const L = E.slice(0, 200), jours = [...new Set(L.map(e => e.at.slice(0, 10)))];
+  const jour = d => new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  $("#modifs").innerHTML = !L.length ? `<p class="muted">Aucune modification enregistrée pour ${SP[SPACE].label}.</p>` :
+    (E.length > L.length ? `<p class="fr-text--sm">Les ${L.length} plus récentes sur ${E.length}.</p>` : "") + jours.map(d => { const du = L.filter(e => e.at.slice(0, 10) === d);
+      return `<h2 class="fr-h5 fr-mt-4w fr-mb-1w">${jour(d)} (${du.length})</h2><div class="fr-table fr-table--sm fr-mb-0"><div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content"><table><caption class="fr-sr-only">Modifications du ${jour(d)}</caption>
+        <thead><tr><th scope="col">Heure</th><th scope="col">Quoi</th><th scope="col">Détail</th><th scope="col">Ticket</th></tr></thead>
+        <tbody>${du.map(e => `<tr><td>${new Date(e.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</td><td>${e.type}</td><td>${e.quoi}</td><td>${lien(e.t)}</td></tr>`).join("")}</tbody></table></div></div></div></div>`; }).join("");
+} // bugs signalés en recette, hors audit : { at, sp, titre, page, crit, desc, who }
 let RC_SEL = null, RC_F, RC_G = "theme", RC_LOG = [], RC_O = ""; // RC_F : undefined tant que le filtre par défaut n'est pas choisi, null = tous
 // filtres d'état proposés en tête de la liste des tickets : un libellé simple → les états qu'il regroupe
 const RC_GROUPES = { arecetter: ["À recetter", ["pret", "cours", "livre"]], ok: ["Validés", ["ok"]], ko: ["Refusés", ["ko"]], attente: ["Pas encore prêts", ["afaire", "dev", "preprod"]] };
