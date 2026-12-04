@@ -1948,7 +1948,7 @@ function tkRas(ras) {
     <div class="tk-sec"><table class="tk-ras-t"><caption class="fr-sr-only">Critères sans action</caption><thead><tr><th scope="col">Critère</th><th scope="col">Verdict</th><th scope="col">Ce qui a été vérifié</th><th scope="col">Validation</th></tr></thead><tbody>
       ${ras.map(t => { const c = TK_CONTRE[t.validation?.contre]; return `<tr><th scope="row"><b>${esc(t.critere)}</b><br><span class="small">${esc(t.titre)}</span></th>
         <td><span class="tk-badge">${esc(t.validation?.outil || "—")}</span></td>
-        <td class="small">${esc(t.resume)}${t.validation?.note ? `<br><span class="muted">${esc(t.validation.note)}</span>` : ""}</td>
+        <td class="small">${esc(pbBref(t))}${t.validation?.note ? `<br><span class="muted">${esc(t.validation.note)}</span>` : ""}</td>
         <td><span class="tk-vstep ${c ? c[1] : "warn"}">${c ? c[0] : "à faire"}</span></td></tr>`; }).join("")}</tbody></table></div>`;
 }
 const FILE_RE = /^([\w.\-\/]+\.(?:html|ts|scss|css|json|mjs)(?:\s+l\.\s?[\d\-–, et]+)?)\s*:\s*/;
@@ -2202,6 +2202,11 @@ const rcScreens = t => { const m = new Map(); t.constatsCode.forEach(c => rcRout
   t.tests.forEach(x => rcRoutes(x.ecran).forEach(r => { if (!m.has(r)) m.set(r, r === "*" || (COVK[(SPACE === "mon" ? "mon:" : "") + r]?.cover || "") === "auditee"); })); return [...m]; };
 // (vue PO : même liste que rTk)
 
+function pbHtml(t) {
+  if (!t.probleme) return `<p class="fr-mb-0">${esc(t.resume || t.titre || "")}</p>`;
+  return `<p class="fr-mb-1w"><strong>${esc(t.probleme.bref)}</strong></p><ul class="fr-mb-0">${t.probleme.points.map(p => { const i = p.indexOf(" : "); return `<li>${i > 0 ? `<strong>${esc(p.slice(0, i))}</strong> : ${esc(p.slice(i + 3))}` : esc(p)}</li>`; }).join("")}</ul>`;
+}
+const pbBref = t => t.probleme?.bref || t.resume || t.titre || "";
 function rcDetail(t) {
   if (!t) return "";
   const v = TK_V[t.verdict], r = rcS(t.id), st = RC_ST[rcSt(t)], ts = tkS(t.id).tests, scr = rcScreens(t);
@@ -2209,8 +2214,7 @@ function rcDetail(t) {
   return `${tkHeader(t)}
     ${etatBar(t, "po")}
     ${t.araEnAttente ? `<div class="fr-alert fr-alert--info fr-alert--sm fr-mb-3w"><p>${esc(t.araEnAttente)}</p></div>` : ""}
-    ${t.probleme ? sec("fr-icon-error-warning-line", "Ce qui posait problème", `<p class="fr-mb-1w"><strong>${esc(t.probleme.bref)}</strong></p><ul class="fr-mb-0">${t.probleme.points.map(p => { const i = p.indexOf(" : "); return `<li>${i > 0 ? `<strong>${esc(p.slice(0, i))}</strong> : ${esc(p.slice(i + 3))}` : esc(p)}</li>`; }).join("")}</ul>`) : ""}
-    ${t.probleme ? "" : sec("fr-icon-error-warning-line", "Ce qui posait problème", `<p class="fr-mb-0">${esc(t.resume)}</p>`)}
+    ${sec("fr-icon-error-warning-line", "Ce qui posait problème", pbHtml(t))}
     ${shotsSec(t, "Avant correction : captures de l'audit")}
     ${scr.length ? sec("fr-icon-eye-line", "Où vérifier", scrCols(scr, ([rt]) => `<li>${scrNom(rt)}${rcAcces(rt) ? ` <span class="muted">· ${rcAcces(rt)}</span>` : ""}</li>`) + `<p class="scr-note"><strong>Site de recette :</strong> <a href="${PREPROD[SPACE]}" target="_blank" rel="noopener" title="${PREPROD[SPACE]} - nouvelle fenêtre">${PREPROD[SPACE]}</a>. Les liens ci-dessus y mènent.</p>` + fauxNote(scr)) : ""}
     ${t.tests.length ? sec("fr-icon-test-tube-line", `Vérifications (${Object.values(ts).filter(x => x === "ok").length}/${t.tests.length})`, testSteps(t, true)) : ""}
@@ -2576,7 +2580,7 @@ function grDetail(src, x) {
     </tbody></table></div>${nNA && !GR_PAGE ? `<p class="small muted">Non applicable sur ${nNA} page${nNA > 1 ? "s" : ""}.</p>` : ""}
     ${byPage.size ? `<h3 class="fr-h6 fr-mt-2w">Non-conformités relevées</h3>${[...byPage].map(([p, its]) => `<h4 class="small fr-mb-1v fr-mt-2w">${esc(pageName(p))}</h4>${its.map(remHtml).join("")}`).join("")}` : ""}
     ${com.length ? `<h3 class="fr-h6 fr-mt-2w">Commentaires de l'audit</h3>${com.map(([p, v]) => `<div class="ara-note"><p class="small fr-mb-1v"><strong>${esc(pageName(p))}</strong></p>${v.c || ""}</div>`).join("")}` : ""}
-    ${x.ticket && x.ticket.verdict !== "rien" ? `<p class="fr-mt-2w small"><strong>Ticket ${esc(x.ticket.id)}</strong> ${etatPill(x.ticket)} — ${esc(x.ticket.resume || "")} <a class="fr-link fr-link--sm" href="#${SPACE}/recette/${esc(x.ticket.id)}">Ouvrir en recette</a></p>` : ""}
+    ${x.ticket && x.ticket.verdict !== "rien" ? `<p class="fr-mt-2w small"><strong>Ticket ${esc(x.ticket.id)}</strong> ${etatPill(x.ticket)} — ${esc(pbBref(x.ticket))} <a class="fr-link fr-link--sm" href="#${SPACE}/recette/${esc(x.ticket.id)}">Ouvrir en recette</a></p>` : ""}
     ${ref?.tests?.length ? `<details class="fr-mt-2w"><summary class="small"><strong>Tests du référentiel RGAA 4.1.2 (${ref.tests.length})</strong></summary>${ref.tests.map(tt => `<div class="gr-test"><p class="small fr-mb-1v"><strong>${tt.id}</strong> ${esc(tt.question).replace(/`([^`]+)`/g, "<code>$1</code>")}</p>${tt.methode?.length ? `<p class="small muted">${esc(tt.methode.join(" ")).replace(/`([^`]+)`/g, "<code>$1</code>")}</p>` : ""}</div>`).join("")}</details>` : ""}`;
 }
 document.addEventListener("toggle", e => {
@@ -2652,8 +2656,8 @@ function crOpen(id) {
       ${x.ncs.length ? `<h3 class="fr-h6 fr-mb-1w">Pages non conformes à l'audit (${x.ncs.length})</h3>
         ${t ? `<ul class="fr-tags-group">${x.ncs.map(c => { const b = PB[c.e] || PB.NC; return `<li><a class="fr-tag fr-tag--sm" href="#${SPACE}/recette/${encodeURIComponent(t.id)}" data-crclose title="Ouvrir le ticket ${esc(t.id)}">${esc(pn(c.p))} · ${b[1]}</a></li>`; }).join("")}</ul>`
           : `<ul class="fr-badges-group">${x.ncs.map(c => { const b = PB[c.e] || PB.NC; return `<li><p class="fr-badge fr-badge--sm fr-badge--no-icon ${b[0]}">${esc(pn(c.p))} · ${b[1]}</p></li>`; }).join("")}</ul>`}` : ""}
-      ${t ? `<h3 class="fr-h6 fr-mt-2w fr-mb-1w">Ticket ${esc(t.id)} ${etatPill(t)}</h3><p>${esc(t.resume || t.titre || "")}</p>
-        ${nRem ? `<p class="fr-text--sm">${nRem} remarque${nRem > 1 ? "s" : ""} d'audit</p>` : ""}`
+      ${t ? `<h3 class="fr-h6 fr-mt-2w fr-mb-1w">Ticket ${esc(t.id)} ${etatPill(t)}</h3>${pbHtml(t)}
+        ${nRem ? `<p class="fr-text--sm fr-mt-2w fr-mb-0">${nRem} remarque${nRem > 1 ? "s" : ""} d'audit</p>` : ""}`
       : `<p class="fr-mb-0">${st === "c" ? "Conforme sur toutes les pages de l'échantillon : rien à faire." : st === "na" ? "Non applicable sur l'échantillon audité." : "Pas de ticket pour ce critère."}</p>${trHtml}`}
     </div>
     ${t ? `<div class="fr-modal__footer"><ul class="fr-btns-group fr-btns-group--right fr-btns-group--inline-lg">
@@ -2725,7 +2729,7 @@ function rDev() {
         <h2 class="fr-h6 fr-mb-0"><span class="dev-tk">${esc(t.critere)}</span> ${esc(t.titre)}</h2>
         <span class="small muted">${t.priorite ? "priorité " + esc(t.priorite) : ""}${t.effort ? " · " + esc(t.effort) : ""}</span> ${etatPill(t)}
         <button class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-clipboard-line fr-btn--icon-left" data-devtk="${esc(t.id)}">Copier pour Claude</button></header>
-      <p class="small">${esc(t.resume || "")}</p>
+      <p class="small">${esc(pbBref(t))}</p>
       <ul class="dev-pts">${t.constatsCode.map(c => `<li><span class="dev-l">l.${c.ligne || "?"}</span><span><code>${esc(shortPath(c.fichier))}</code> ${esc(c.constat)}</span></li>`).join("")}</ul>
       ${t.actions.length ? `<fieldset class="dev-todo"><legend class="small"><strong>À faire</strong></legend>${t.actions.map((a, i) => `<div class="fr-checkbox-group fr-checkbox-group--sm"><input type="checkbox" id="dvt-${esc(t.id)}-${i}" data-devtodo="${esc(t.id)}|${i}"${tkS(t.id).todo[i] ? " checked" : ""}><label class="fr-label" for="dvt-${esc(t.id)}-${i}">${esc(a)}</label></div>`).join("")}</fieldset>` : ""}
       ${t.acceptation.length ? `<p class="small fr-mb-1v"><strong>Acceptation</strong></p><ul class="small">${t.acceptation.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
