@@ -892,9 +892,9 @@
     const garder = (o, f) => { const r = {}; for (const [k, v] of Object.entries(o || {})) { if (!cle(k) || !v || typeof v !== "object") continue; const x = f(v); for (const p of Object.keys(x)) if (x[p] === undefined) delete x[p]; r[k] = x; } return r; };
     const RC = ["", "cours", "ok", "ko"], ESPACES = ["domifa", "mon"];
     const out = {
-      items: garder(S.items, v => ({ s: parmi(v.s, ["a-faire", "a-qualifier", "en-cours", "a-verifier", "corrige", "ecarte"]), c: ident(v.c), at: iso(v.at) ? v.at : undefined })),
-      tk: garder(S.tk, v => ({ todo: cases(v.todo, bool), tests: cases(v.tests, essai) })),
-      rc: garder(S.rc, v => ({ s: parmi(v.s, RC), acc: cases(v.acc, bool), draft: texte(v.draft, 5000), pret: iso(v.pret) ? v.pret : undefined, at: iso(v.at) ? v.at : undefined })),
+      items: garder(S.items, v => ({ s: parmi(v.s, ["a-faire", "a-qualifier", "en-cours", "a-verifier", "corrige", "ecarte"]), c: ident(v.c), at: iso(v.at) ? v.at : undefined, par: texte(v.par, 80) })),
+      tk: garder(S.tk, v => ({ todo: cases(v.todo, bool), tests: cases(v.tests, essai), par: texte(v.par, 80) })),
+      rc: garder(S.rc, v => ({ s: parmi(v.s, RC), acc: cases(v.acc, bool), draft: texte(v.draft, 5000), pret: iso(v.pret) ? v.pret : undefined, at: iso(v.at) ? v.at : undefined, par: texte(v.par, 80) })),
       ch: garder(S.ch, v => ({ s: parmi(v.s, ["", "na", "obsolete"]), at: iso(v.at) ? v.at : undefined })),
       obj: {}, p80pin: {}, notion: {}, maj: {}, recette: [], signalements: [],
     };
@@ -1004,7 +1004,10 @@ let SERVER = false, GRIST_DIRECT = false, saveTimer = null;
 const SECTIONS_SUIVI = ["items", "tk", "rc", "ch", "obj", "p80pin", "notion"];
 let VU = null; // dernier état connu de chaque entrée, pour repérer ce qui vient de changer
 const empreinte = () => { const o = {}; for (const sec of SECTIONS_SUIVI) for (const [k, v] of Object.entries(S[sec] || {})) o[sec + "\n" + k] = JSON.stringify(v); return o; };
-const noterAttente = () => { if (!VU) return; const e = empreinte(); S.attente ??= {}; for (const k of Object.keys(e)) if (e[k] !== VU[k]) S.attente[k] = 1; VU = e; };
+const noterAttente = () => { if (!VU) return; const e = empreinte(); S.attente ??= {}; let signe = false;
+  for (const k of Object.keys(e)) if (e[k] !== VU[k]) { S.attente[k] = 1; const i = k.indexOf("\n"), v = S[k.slice(0, i)]?.[k.slice(i + 1)];
+    if (NOM && v && typeof v === "object" && !Array.isArray(v) && ["items", "tk", "rc", "ch"].includes(k.slice(0, i)) && v.par !== NOM) { v.par = NOM; signe = true; } }
+  VU = signe ? empreinte() : e; };
 const save = () => {
   if (!SERVER) noterAttente();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
@@ -2112,20 +2115,20 @@ function rModifs() {
   const tkDe = crit => Object.values(tks).find(t => t.critere === crit && t.verdict !== "rien");
   const lien = t => t ? `<a href="#${SPACE}/recette/${encodeURIComponent(t.id)}">${esc(t.critere)} · ${esc(t.titre)}</a>` : "";
   const E = [];
-  for (const [id, v] of Object.entries(S.items || {})) { const i = its[id]; if (i && v.at) E.push({ at: v.at, type: "Remarque", quoi: `${esc(id)} : ${esc(ST[v.s || "a-faire"] || v.s)}`, t: tkDe(i.crit) }); }
-  for (const [id, v] of Object.entries(S.rc || {})) { const t = tks[id]; if (t && v.at) E.push({ at: v.at, type: "Ticket", quoi: esc(ETATS[tkEtat(t)]?.[0] || ""), t }); }
+  for (const [id, v] of Object.entries(S.items || {})) { const i = its[id]; if (i && v.at) E.push({ at: v.at, qui: v.par, type: "Remarque", quoi: `${esc(id)} : ${esc(ST[v.s || "a-faire"] || v.s)}`, t: tkDe(i.crit) }); }
+  for (const [id, v] of Object.entries(S.rc || {})) { const t = tks[id]; if (t && v.at) E.push({ at: v.at, qui: v.par, type: "Ticket", quoi: esc(ETATS[tkEtat(t)]?.[0] || ""), t }); }
   for (const [k, at] of Object.entries(MAJ)) { const t = k.startsWith("tk:") && tks[k.slice(3)]; if (!t) continue; const r = Object.values(tkS(t.id).tests || {}), n = x => r.filter(y => y === x).length;
-    E.push({ at, type: "Vérifications", quoi: `${n("ok")} OK, ${n("ko")} KO sur ${t.tests.length}`, t }); }
-  for (const e of RC_LOG) { const t = tks[e.id]; if (t) E.push({ at: e.at, type: "Note de recette", quoi: esc(e.note).replace(/\n/g, "<br>") + (e.who ? ` <span class="muted">(${esc(e.who)})</span>` : ""), t }); }
-  for (const e of SIG) if (e.sp === SPACE) E.push({ at: e.at, type: "Bug signalé", quoi: `<strong>${esc(e.titre)}</strong> · ${esc(e.page)}${e.who ? ` <span class="muted">(${esc(e.who)})</span>` : ""}` });
+    E.push({ at, qui: tkS(t.id).par, type: "Vérifications", quoi: `${n("ok")} OK, ${n("ko")} KO sur ${t.tests.length}`, t }); }
+  for (const e of RC_LOG) { const t = tks[e.id]; if (t) E.push({ at: e.at, qui: e.who, type: "Note de recette", quoi: esc(e.note).replace(/\n/g, "<br>"), t }); }
+  for (const e of SIG) if (e.sp === SPACE) E.push({ at: e.at, qui: e.who, type: "Bug signalé", quoi: `<strong>${esc(e.titre)}</strong> · ${esc(e.page)}` });
   E.sort((a, b) => b.at.localeCompare(a.at));
   const L = E.slice(0, 200), jours = [...new Set(L.map(e => e.at.slice(0, 10)))];
   const jour = d => new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   $("#modifs").innerHTML = !L.length ? `<p class="muted">Aucune modification enregistrée pour ${SP[SPACE].label}.</p>` :
     (E.length > L.length ? `<p class="fr-text--sm">Les ${L.length} plus récentes sur ${E.length}.</p>` : "") + jours.map(d => { const du = L.filter(e => e.at.slice(0, 10) === d);
       return `<h2 class="fr-h5 fr-mt-4w fr-mb-1w">${jour(d)} (${du.length})</h2><div class="fr-table fr-table--sm fr-mb-0"><div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content"><table><caption class="fr-sr-only">Modifications du ${jour(d)}</caption>
-        <thead><tr><th scope="col">Heure</th><th scope="col">Quoi</th><th scope="col">Détail</th><th scope="col">Ticket</th></tr></thead>
-        <tbody>${du.map(e => `<tr><td>${new Date(e.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</td><td>${e.type}</td><td>${e.quoi}</td><td>${lien(e.t)}</td></tr>`).join("")}</tbody></table></div></div></div></div>`; }).join("");
+        <thead><tr><th scope="col">Heure</th><th scope="col">Qui</th><th scope="col">Quoi</th><th scope="col">Détail</th><th scope="col">Ticket</th></tr></thead>
+        <tbody>${du.map(e => `<tr><td>${new Date(e.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</td><td>${e.qui ? esc(e.qui) : '<span class="muted">Non renseigné</span>'}</td><td>${e.type}</td><td>${e.quoi}</td><td>${lien(e.t)}</td></tr>`).join("")}</tbody></table></div></div></div></div>`; }).join("");
 } // bugs signalés en recette, hors audit : { at, sp, titre, page, crit, desc, who }
 let RC_SEL = null, RC_F, RC_G = "theme", RC_LOG = [], RC_O = ""; // RC_F : undefined tant que le filtre par défaut n'est pas choisi, null = tous
 // filtres d'état proposés en tête de la liste des tickets : un libellé simple → les états qu'il regroupe
