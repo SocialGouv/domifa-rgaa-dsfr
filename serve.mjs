@@ -77,6 +77,14 @@ createServer(async (req, res) => {
       gristPlus();
       return send(res, 200, JSON.stringify(e));
     }
+    if (url.pathname === "/api/signalement" && req.method === "POST") {
+      const o = JSON.parse(await readBody(req)), t = (x, n) => String(x || "").trim().slice(0, n);
+      if (!o || !["domifa", "mon"].includes(o.sp) || !t(o.titre, 200)) return send(res, 400, '{"error":"format attendu : {sp, titre, page, crit, desc, who}"}');
+      const e = { at: new Date().toISOString(), sp: o.sp, titre: t(o.titre, 200), page: t(o.page, 300), crit: /^\d{1,2}\.\d{1,2}$/.test(o.crit) ? o.crit : "", desc: t(o.desc, 5000), who: t(o.who, 80) };
+      await verrou(async () => { const S = await lireSuivi(); S.signalements.push(e); await ecrireSuivi(S); });
+      gristPlus();
+      return send(res, 200, JSON.stringify(e));
+    }
     if (url.pathname === "/api/grist" && req.method === "POST") {
       if (!gristConfigure()) return send(res, 400, JSON.stringify({ error: "Grist non configuré : définir GRIST_DOC_ID et GRIST_API_KEY dans .env puis relancer npm start" }));
       clearTimeout(gristTimer);

@@ -53,8 +53,8 @@
    "at": "2026-11-17T15:30:36.934Z"
   },
   "M-460985": {
-   "s": "corrige",
-   "at": "2026-12-03T17:14:42.135Z"
+   "s": "ecarte",
+   "at": "2026-12-04T10:27:44.332Z"
   },
   "M-449398": {
    "s": "a-verifier",
@@ -117,16 +117,16 @@
    "at": "2026-12-03T17:21:55.006Z"
   },
   "M-464936": {
-   "s": "a-verifier",
-   "at": "2026-12-03T17:21:55.006Z"
+   "s": "ecarte",
+   "at": "2026-12-04T10:21:40.581Z"
   },
   "M-467164": {
-   "s": "a-verifier",
-   "at": "2026-12-03T17:21:55.006Z"
+   "s": "ecarte",
+   "at": "2026-12-04T10:23:11.948Z"
   },
   "M-465374": {
-   "s": "a-verifier",
-   "at": "2026-12-03T17:21:55.006Z"
+   "s": "ecarte",
+   "at": "2026-12-04T10:24:05.117Z"
   },
   "M-465397": {
    "s": "a-verifier",
@@ -141,24 +141,24 @@
    "at": "2026-12-03T17:21:55.006Z"
   },
   "M-465388": {
-   "s": "a-verifier",
-   "at": "2026-12-03T17:21:55.006Z"
+   "s": "ecarte",
+   "at": "2026-12-04T10:24:13.198Z"
   },
   "M-464956": {
-   "s": "a-verifier",
-   "at": "2026-12-03T17:21:55.006Z"
+   "s": "ecarte",
+   "at": "2026-12-04T10:26:13.030Z"
   },
   "M-449344": {
    "s": "a-verifier",
    "at": "2026-12-03T17:21:55.006Z"
   },
   "M-449363": {
-   "s": "a-verifier",
-   "at": "2026-12-03T17:21:55.006Z"
+   "s": "a-faire",
+   "at": "2026-12-04T10:44:36.245Z"
   },
   "M-449321": {
-   "s": "a-verifier",
-   "at": "2026-12-03T17:21:55.006Z"
+   "s": "corrige",
+   "at": "2026-12-04T10:09:37.557Z"
   },
   "M-446795": {
    "s": "a-verifier",
@@ -173,8 +173,8 @@
    "at": "2026-12-03T17:21:55.006Z"
   },
   "M-449245": {
-   "s": "a-verifier",
-   "at": "2026-12-03T17:21:55.006Z"
+   "s": "corrige",
+   "at": "2026-12-04T10:26:47.797Z"
   },
   "M-446988": {
    "s": "a-verifier",
@@ -309,8 +309,8 @@
    "at": "2026-12-03T17:21:55.006Z"
   },
   "U-49": {
-   "s": "a-verifier",
-   "at": "2026-12-03T17:21:55.006Z"
+   "s": "ecarte",
+   "at": "2026-12-04T10:26:11.878Z"
   },
   "U-50": {
    "s": "a-verifier",
@@ -321,8 +321,8 @@
    "at": "2026-12-03T17:21:55.006Z"
   },
   "U-53": {
-   "s": "a-verifier",
-   "at": "2026-12-03T17:21:55.006Z"
+   "s": "corrige",
+   "at": "2026-12-04T10:26:38.237Z"
   }
  },
  "tk": {
@@ -332,7 +332,12 @@
   },
   "MON-1.2": {
    "todo": {},
-   "tests": {}
+   "tests": {
+    "0": "ok",
+    "1": "ok",
+    "2": "ok",
+    "3": "ok"
+   }
   },
   "MON-1.3": {
    "todo": {},
@@ -401,7 +406,7 @@
   "MON-12.6": {
    "todo": {},
    "tests": {
-    "0": "ok"
+    "0": "ko"
    }
   },
   "MON-12.8": {
@@ -455,7 +460,11 @@
   },
   "MON-10.7": {
    "todo": {},
-   "tests": {}
+   "tests": {
+    "0": "",
+    "1": "",
+    "2": ""
+   }
   },
   "MON-10.9": {
    "todo": {},
@@ -511,7 +520,11 @@
   },
   "MON-13.5": {
    "todo": {},
-   "tests": {}
+   "tests": {
+    "0": "ok",
+    "1": "ok",
+    "2": "ok"
+   }
   },
   "MON-10.1": {
    "todo": {},
@@ -939,17 +952,20 @@
    "acc": {}
   },
   "MON-13.5": {
-   "s": "",
-   "acc": {},
+   "acc": {
+    "0": true
+   },
    "pret": "2026-12-03T17:21:55.006Z",
-   "at": "2026-12-03T17:21:55.006Z"
+   "at": "2026-12-04T10:09:23.644Z"
   },
   "MON-1.2": {
-   "s": "",
-   "acc": {},
-   "draft": "",
-   "at": "2026-11-06T16:25:46.410Z",
-   "pret": "2026-11-09T10:22:45.580Z"
+   "acc": {
+    "0": true,
+    "1": true,
+    "2": true
+   },
+   "pret": "2026-11-09T10:22:45.580Z",
+   "at": "2026-12-04T10:57:13.333Z"
   },
   "DOM-6.1": {
    "s": "",
@@ -1260,6 +1276,93 @@
     "1": true,
     "2": true
    }
+  },
+  {
+   "at": "2026-12-04T10:22:25.605Z",
+   "id": "MON-10.7",
+   "s": "",
+   "who": "",
+   "note": "Les critères concernent la page contact, qui va être refaite. Les critères concernant le header de domifa seront traité dans le contre audit de domifa",
+   "tests": {
+    "0": ""
+   },
+   "acc": {}
+  },
+  {
+   "at": "2026-12-04T10:23:14.644Z",
+   "id": "MON-11.5",
+   "s": "",
+   "who": "",
+   "note": "Les critères concernent la page contact, qui va être refaite.",
+   "tests": {},
+   "acc": {}
+  },
+  {
+   "at": "2026-12-04T10:24:05.621Z",
+   "id": "MON-11.9",
+   "s": "",
+   "who": "",
+   "note": "Les critères concernent la page contact, qui va être refaite.",
+   "tests": {},
+   "acc": {}
+  },
+  {
+   "at": "2026-12-04T10:24:13.692Z",
+   "id": "MON-11.13",
+   "s": "",
+   "who": "",
+   "note": "Les critères concernent la page contact, qui va être refaite.",
+   "tests": {},
+   "acc": {}
+  },
+  {
+   "at": "2026-12-04T10:26:14.412Z",
+   "id": "MON-12.1",
+   "s": "",
+   "who": "",
+   "note": "Les critères concernent la page contact, qui va être refaite.",
+   "tests": {},
+   "acc": {}
+  },
+  {
+   "at": "2026-12-04T10:27:46.531Z",
+   "id": "MON-9.2",
+   "s": "",
+   "who": "",
+   "note": "Les critères concernent la page contact, qui va être refaite.",
+   "tests": {
+    "0": ""
+   },
+   "acc": {}
+  },
+  {
+   "at": "2026-12-04T10:45:49.494Z",
+   "id": "MON-12.6",
+   "s": "",
+   "who": "",
+   "note": "le critère n'a pas été corrigé. \nle retour d'ultra11y est justifié sur le fait que la nav secondaire n'est pas concerné dans ce critère. \nLe nom reste non pertinent il sera alors un NC pour le 7.1\nLe soucis reste à corriger",
+   "tests": {
+    "0": ""
+   },
+   "acc": {}
+  },
+  {
+   "at": "2026-12-04T10:57:13.397Z",
+   "id": "MON-1.2",
+   "s": "ok",
+   "who": "",
+   "note": "Le bouton de téléchargement de document montre un soucis d'accessibilité : un attribut disabled est mis dessus au moment du téléchargement ce qui empêche la transmission de l'information au lecteur d'écran. \nC'est une NC 7.5 \nen correctif : retirer l’attribut disabled et reproduire l’impossibilité de valider avec le touche entrée/espace ou au click le bouton quand il est en cours de téléchargement. Le focus reste sur le bouton pour avoir l’info. L’attribut aria-disabled=\"true\" est maintenue.",
+   "tests": {
+    "0": "ok",
+    "1": "ok",
+    "2": "ok",
+    "3": "ok"
+   },
+   "acc": {
+    "0": true,
+    "1": true,
+    "2": true
+   }
   }
  ],
  "maj": {
@@ -1267,7 +1370,12 @@
   "tk:MON-12.3": "2026-12-04T09:47:01.699Z",
   "tk:MON-6.1": "2026-12-04T09:50:55.994Z",
   "tk:MON-10.11": "2026-12-04T09:46:54.399Z",
-  "tk:MON-11.2": "2026-12-04T09:47:01.699Z"
+  "tk:MON-11.2": "2026-12-04T09:47:01.699Z",
+  "tk:MON-1.2": "2026-12-04T10:56:12.030Z",
+  "tk:MON-12.6": "2026-12-04T10:46:04.301Z",
+  "tk:MON-10.7": "2026-12-04T13:00:53.687Z",
+  "tk:MON-13.5": "2026-12-04T10:26:51.249Z"
  },
- "grist": "2026-12-04T10:03:58.002Z"
+ "grist": "2026-12-04T13:53:43.918Z",
+ "signalements": []
 }

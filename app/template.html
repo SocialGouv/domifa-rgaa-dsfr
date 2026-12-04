@@ -779,6 +779,7 @@
   const G_TABLES = { items: ["Remarques", [["s", "Statut"], ["c", "Chantier"]], true], tk: ["Tickets", [["todo", "A_faire", 1], ["tests", "Verifications", 1]], false],
     rc: ["Recette", [["s", "Statut"], ["acc", "Acceptation", 1], ["draft", "Brouillon"], ["pret", "Pret"]], true], ch: ["Chantiers", [["s", "Etat"]], true] };
   const G_JOURNAL = [["at", "Date"], ["id", "Ticket"], ["s", "Statut"], ["who", "Auteur"], ["note", "Note"], ["tests", "Verifications", 1], ["acc", "Acceptation", 1]];
+  const G_SIG = [["at", "Date"], ["sp", "Espace"], ["titre", "Titre"], ["page", "Page"], ["crit", "Critere"], ["desc", "Description"], ["who", "Auteur"]]; // table Signalements : on ajoute, on ne réécrit jamais
   const G_PARAMS = ["obj", "p80pin", "notion"];
   const txt = v => (v === null || v === undefined ? "" : String(v));
   const G_LUES = {}; // dernières lignes connues de Grist, par table puis par clé : sert à n'envoyer que ce qui a changé
@@ -809,6 +810,11 @@
       for (const [p, col, estJson] of G_JOURNAL) f[col] = estJson ? JSON.stringify(e[p] || {}) : txt(e[p]);
       if (!G_LUES.Journal_recette?.[f.Cle]) (envoi.Journal_recette ??= []).push(f);
     }
+    for (const e of S.sigLog || []) {
+      const f = { Cle: `${e.at}|${e.sp}` };
+      for (const [p, col] of G_SIG) f[col] = txt(e[p]);
+      if (!G_LUES.Signalements?.[f.Cle]) (envoi.Signalements ??= []).push(f);
+    }
     let n = 0;
     for (const [t, lignes] of Object.entries(envoi)) for (let i = 0; i < lignes.length; i += 200) {
       const lot = lignes.slice(i, i + 200);
@@ -831,6 +837,8 @@
     const noms = [...Object.values(TABLES).map(d => d[0]), "Parametres", "Journal_recette"];
     const lues = Object.fromEntries(await Promise.all(noms.map(async t => [t, await table(t)])));
     for (const t of noms) G_LUES[t] = Object.fromEntries(lues[t].map(f => [txt(f.Cle), f]));
+    const sig = await table("Signalements").catch(() => []); // table plus récente : absente d'un ancien document, la page marche sans
+    G_LUES.Signalements = Object.fromEntries(sig.map(f => [txt(f.Cle), f]));
     const S = { items: {}, tk: {}, rc: {}, ch: {}, obj: {}, p80pin: {}, notion: {}, maj: {}, recette: [] };
     for (const [sec, [t, cols, atPropre]] of Object.entries(TABLES)) for (const f of lues[t]) {
       const v = f.Autres ? json(f.Autres, {}) : {};
@@ -844,6 +852,7 @@
     }
     S.recette = lues.Journal_recette.map(f => Object.fromEntries(JOURNAL.map(([p, col, estJson]) => [p, estJson ? json(txt(f[col]) || "{}", {}) : txt(f[col])])))
       .sort((x, y) => x.at.localeCompare(y.at));
+    S.signalements = sig.map(f => Object.fromEntries(G_SIG.map(([p, col]) => [p, txt(f[col])])));
     return assainir(S);
   }
   // Le document Grist peut être modifiable par n'importe qui : on ne garde que des valeurs de la forme attendue
@@ -864,8 +873,12 @@
       tk: garder(S.tk, v => ({ todo: cases(v.todo, bool), tests: cases(v.tests, essai) })),
       rc: garder(S.rc, v => ({ s: parmi(v.s, RC), acc: cases(v.acc, bool), draft: texte(v.draft, 5000), pret: iso(v.pret) ? v.pret : undefined, at: iso(v.at) ? v.at : undefined })),
       ch: garder(S.ch, v => ({ s: parmi(v.s, ["", "na", "obsolete"]), at: iso(v.at) ? v.at : undefined })),
-      obj: {}, p80pin: {}, notion: {}, maj: {}, recette: [],
+      obj: {}, p80pin: {}, notion: {}, maj: {}, recette: [], signalements: [],
     };
+    for (const e of Array.isArray(S.signalements) ? S.signalements : []) {
+      if (!e || !iso(e.at) || !ESPACES.includes(e.sp) || typeof e.titre !== "string" || !e.titre.trim()) continue;
+      out.signalements.push({ at: e.at, sp: e.sp, titre: e.titre.slice(0, 200), page: texte(e.page, 300) ?? "", crit: typeof e.crit === "string" && /^\d{1,2}\.\d{1,2}$/.test(e.crit) ? e.crit : "", desc: texte(e.desc, 5000) ?? "", who: texte(e.who, 80) ?? "" });
+    }
     for (const e of ESPACES) {
       const o = S.obj?.[e]; if (typeof o === "number" && o >= 0 && o <= 100) out.obj[e] = Math.round(o);
       const pin = S.p80pin?.[e]; if (Array.isArray(pin)) out.p80pin[e] = pin.map(ident).filter(Boolean).slice(0, 30);
@@ -973,7 +986,7 @@ const save = () => {
   if (GRIST_DIRECT) { // page publiée, document Grist ouvert en écriture : on y envoie ce qui a changé
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      const envoyees = Object.keys(S.attente || {}), notes = (S.rcLog || []).length;
+      const envoyees = Object.keys(S.attente || {}), notes = (S.rcLog || []).length + (S.sigLog || []).length;
       window.__RGAA_GRIST_ECRIRE(S, S.rcLog || [])
         .then(n => {
           for (const k of envoyees) delete S.attente[k]; // enregistrées : Grist fait foi désormais
@@ -994,7 +1007,7 @@ const save = () => {
 const setSync = (msg, ok, type = "warning") => { const e = document.getElementById("sync"); if (!e) return; e.textContent = ok ? "" : msg; e.className = "sync-msg sync-" + type; e.closest(".sync-bar").hidden = ok; };
 async function init() {
   // suivi chargé par l'amorçage : serveur local (data/suivi.json) ou suivi.json publié, tous deux synchronisés avec Grist
-  const { recette = [], gristEtat, publie, grist, gristDirect, gristEcriture, gristPublic, maj, ...srv } = BOOT.suivi;
+  const { recette = [], signalements = [], gristEtat, publie, grist, gristDirect, gristEcriture, gristPublic, maj, ...srv } = BOOT.suivi;
   srv.items ??= {};
   const loc = S, quand = iso => new Date(iso).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
   // l'entrée la plus récente gagne (rattrape un suivi fait dans ce navigateur)
@@ -1002,7 +1015,7 @@ async function init() {
   if (BOOT.server) {
     SERVER = true;
     srv.ch = { ...(loc.ch || {}), ...(srv.ch || {}) }; S = srv; save();
-    RC_LOG = recette;
+    RC_LOG = recette; SIG = [...signalements]; delete S.sigLog;
     setSync("Suivi partagé : data/suivi.json", true);
     document.querySelectorAll(".srv-only").forEach(e => e.hidden = false);
     const g = document.getElementById("grist-etat"); if (g) g.textContent = "Grist : " + (gristEtat || "non configuré");
@@ -1016,9 +1029,10 @@ async function init() {
       if (!SECTIONS_SUIVI.includes(sec) || loc[sec]?.[cle] === undefined) continue;
       (srv[sec] ??= {})[cle] = loc[sec][cle]; attente[k] = 1;
     }
-    S = { ...loc, ...srv, items: srv.items, attente, rcLog: (loc.rcLog || []).filter(e => !dejaNotees.has(`${e.at}|${e.id}`)) };
+    S = { ...loc, ...srv, items: srv.items, attente, rcLog: (loc.rcLog || []).filter(e => !dejaNotees.has(`${e.at}|${e.id}`)),
+      sigLog: (loc.sigLog || []).filter(e => !signalements.some(x => x.at === e.at && x.sp === e.sp)) };
     GRIST_DIRECT = !!(gristDirect && gristEcriture); VU = empreinte(); save();
-    RC_LOG = [...recette, ...(S.rcLog || [])];
+    RC_LOG = [...recette, ...(S.rcLog || [])]; SIG = [...signalements, ...S.sigLog];
     const d = grist || publie;
     const nAtt = Object.keys(attente).length, gardees = nAtt ? ` ${nAtt} modification(s) faite(s) ici attendent d'être enregistrées dans Grist : elles sont gardées dans ce navigateur.` : "";
     if (GRIST_DIRECT) setSync(`Suivi partagé dans Grist, lu le ${quand(d)}. Vos modifications sont enregistrées dans Grist pour toute l'équipe.`, false, "info"); else
@@ -1861,7 +1875,7 @@ function rTk() {
   const sel = all.find(t => t.id === TK_SEL);
   const exports = `<button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-download-line fr-btn--icon-left" id="tk-md">Tous les tickets (Markdown)</button><button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-download-line fr-btn--icon-left" id="tk-csv">Tous les tickets (CSV)</button><button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-table-line fr-btn--icon-left" id="tk-notion" title="Fichier à importer dans Notion (Importer → CSV) pour créer la base de suivi">CSV base Notion</button><button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-download-line fr-btn--icon-left" id="rc-csv">Compte rendu de recette (CSV)</button>`;
   $("#tk-count").innerHTML = `<b>${nOk}</b> / ${all.length} validés en recette${nE("ko") ? ` · <span class="tk-na">${nE("ko")} refusé${nE("ko") > 1 ? "s" : ""}</span>` : ""}${nE("pret") ? ` · <b>${nE("pret")}</b> prêt${nE("pret") > 1 ? "s" : ""} à recetter` : ""}`;
-  $("#tk").innerHTML = `<div class="tk-top tk-top-etats">${filtreEtat}<button type="button" class="fr-btn fr-btn--secondary fr-icon-download-line fr-btn--icon-left" id="rc-export">Exporter (${L.length} ticket${L.length > 1 ? "s" : ""})</button></div>
+  $("#tk").innerHTML = `<div class="tk-top tk-top-etats">${filtreEtat}<button type="button" class="fr-btn fr-btn--secondary fr-icon-download-line fr-btn--icon-left" id="rc-export">Exporter (${L.length} ticket${L.length > 1 ? "s" : ""})</button><button type="button" class="fr-btn fr-btn--secondary fr-icon-error-warning-line fr-btn--icon-left" id="sig-open">Signaler un bug${sigList().length ? ` (${sigList().length} signalé${sigList().length > 1 ? "s" : ""})` : ""}</button></div>
     <div class="tk-top"><div class="tk-sels">${selects}</div></div>
     <div class="tk-layout">
       <nav class="tk-list" aria-label="Liste des tickets">${groups.map(([g, ts, r]) => `<h2 class="fr-h6 fr-mt-2w fr-mb-1w">${esc(g)}${r && r !== "*" ? " " + scrLink(r) : ""}</h2><ul class="fr-raw-list">${ts.map(item).join("")}</ul>`).join("") || '<p>Aucun ticket pour ce filtre.</p>'}</nav>
@@ -2062,6 +2076,7 @@ const OUTILS = [
 const outilsDe = txt => { const seen = new Set(), r = OUTILS.filter(([re, nom]) => re.test(txt) && !seen.has(nom) && seen.add(nom)); return r.length > 1 ? r.filter(([, nom]) => nom !== "Navigateur") : r; };
 const outilAide = txt => outilsDe(txt).map(([, nom, aide]) => `<details class="rc-aide"><summary>${esc(nom)}</summary><p>${esc(aide)}</p></details>`).join("");
 const RC_ST = { "": ["À recetter", "rc-st-todo", "fr-icon-time-line"], cours: ["En cours", "rc-st-cours", "fr-icon-refresh-line"], ok: ["Validé", "rc-st-ok", "fr-icon-check-line"], ko: ["Refusé", "rc-st-ko", "fr-icon-close-line"] };
+let SIG = []; // bugs signalés en recette, hors audit : { at, sp, titre, page, crit, desc, who }
 let RC_SEL = null, RC_F, RC_G = "theme", RC_LOG = [], RC_O = ""; // RC_F : undefined tant que le filtre par défaut n'est pas choisi, null = tous
 // filtres d'état proposés en tête de la liste des tickets : un libellé simple → les états qu'il regroupe
 const RC_GROUPES = { arecetter: ["À recetter", ["pret", "cours", "livre"]], ok: ["Validés", ["ok"]], ko: ["Refusés", ["ko"]], attente: ["Pas encore prêts", ["afaire", "dev", "preprod"]] };
@@ -2188,6 +2203,40 @@ async function rcSave(id) {
   else (S.rcLog ??= []).push(saved);
   RC_LOG.push(saved); r.draft = ""; save(); rRc();
 }
+/* ---------- signalements : un bug repéré en recette qui n'est dans aucun ticket. Hors audit : ne change aucun taux. ---------- */
+const sigList = () => SIG.filter(e => e.sp === SPACE).sort((a, b) => b.at.localeCompare(a.at));
+function sigOpen(fait) {
+  const L = sigList(); let nom = ""; try { nom = localStorage.getItem("rgaa-sig-nom") || ""; } catch (e) {}
+  const ou = SERVER || GRIST_DIRECT ? "Il est enregistré pour toute l'équipe." : "Il est gardé dans ce navigateur seulement : exportez la liste pour la transmettre.";
+  $("#dlg-t").textContent = `Signaler un bug sur ${SP[SPACE].label}`;
+  $("#dlg-b").innerHTML = `${fait ? `<div class="fr-alert fr-alert--success fr-alert--sm fr-mb-2w" role="status" tabindex="-1" id="sig-ok"><p>Bug signalé. ${ou}</p></div>` : ""}
+    <p class="fr-text--sm">Pour un problème d'accessibilité constaté pendant la recette et qui ne figure dans aucun ticket. Un signalement s'ajoute à la liste ci-dessous : il ne modifie ni l'audit Ara ni les taux.</p>
+    <form id="sig-form">
+      <div class="fr-input-group"><label class="fr-label" for="sig-titre">Le problème, en une phrase</label><input class="fr-input" id="sig-titre" required maxlength="200"></div>
+      <div class="fr-input-group"><label class="fr-label" for="sig-page">Page concernée <span class="fr-hint-text">Son nom ou son adresse</span></label><input class="fr-input" id="sig-page" required maxlength="300"></div>
+      <div class="fr-input-group"><label class="fr-label" for="sig-desc">Ce que vous constatez <span class="fr-hint-text">Comment le reproduire, avec quel outil (clavier, lecteur d'écran, zoom…), ce qui était attendu</span></label><textarea class="fr-input" id="sig-desc" rows="4" required maxlength="5000"></textarea></div>
+      <div class="fr-select-group"><label class="fr-label" for="sig-crit">Critère RGAA <span class="fr-hint-text">Facultatif</span></label><select class="fr-select" id="sig-crit"><option value="">Je ne sais pas</option>${DATA.criteria.map(c => `<option value="${esc(c.id)}">${esc(c.id)} · ${esc(c.title.slice(0, 90))}</option>`).join("")}</select></div>
+      <div class="fr-input-group"><label class="fr-label" for="sig-who">Votre nom <span class="fr-hint-text">Facultatif</span></label><input class="fr-input" id="sig-who" maxlength="80" autocomplete="name" value="${esc(nom)}"></div>
+      <button class="fr-btn fr-icon-add-line fr-btn--icon-left" type="submit">Signaler</button>
+    </form>
+    <h3 class="fr-h6 fr-mt-4w fr-mb-1w">Bugs signalés sur ${SP[SPACE].label} (${L.length})</h3>
+    ${L.length ? `<p><button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-download-line fr-btn--icon-left" id="sig-csv">Exporter les signalements (CSV)</button></p>
+    <ol class="rc-notes">${L.map(e => `<li class="rc-note"><p class="rc-nh"><span class="rc-nd">${new Date(e.at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}${e.who ? " · " + esc(e.who) : ""}</span><span class="rc-nt">${esc(e.page)}${e.crit ? " · critère " + esc(e.crit) : ""}</span></p><p class="rc-nb"><b>${esc(e.titre)}</b><br>${esc(e.desc).replace(/\n/g, "<br>")}</p></li>`).join("")}</ol>` : `<p class="rc-meta">Aucun pour l'instant.</p>`}`;
+  $("#sig-form").onsubmit = ev => { ev.preventDefault(); sigSave(); };
+  const csv = $("#sig-csv"); if (csv) csv.onclick = () => dl(`bugs-signales-${SPACE}-${new Date().toISOString().slice(0, 10)}.csv`, "\ufeff" + [["Date", "Espace", "Problème", "Page", "Critère RGAA", "Constat", "Signalé par"], ...L.map(e => [new Date(e.at).toLocaleString("fr-FR"), SP[e.sp].label, e.titre, e.page, e.crit, e.desc, e.who])].map(r => r.map(csvCell).join(";")).join("\n"), "text/csv");
+  if (!$("#dlg").open) $("#dlg").showModal();
+  (fait ? $("#sig-ok") : $("#sig-titre")).focus();
+}
+async function sigSave() {
+  const v = id => $(id).value.trim(), e = { sp: SPACE, titre: v("#sig-titre"), page: v("#sig-page"), crit: $("#sig-crit").value, desc: v("#sig-desc"), who: v("#sig-who") };
+  if (!e.titre || !e.page || !e.desc) return;
+  try { localStorage.setItem("rgaa-sig-nom", e.who); } catch (x) {}
+  let saved = { ...e, at: new Date().toISOString() };
+  if (SERVER) { try { const res = await fetch("/api/signalement", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(e) }); if (!res.ok) throw 0; saved = await res.json(); } catch (x) { setSync("Signalement non enregistré : serveur injoignable", false); return; } }
+  else (S.sigLog ??= []).push(saved);
+  SIG.push(saved); save(); rTk(); sigOpen(true);
+}
+document.addEventListener("click", e => { if (e.target.closest("#sig-open")) sigOpen(); });
 const rcTouch = id => { rcS(id).at = new Date().toISOString(); save(); };
 document.addEventListener("click", e => {
   if (!e.target.closest("#tk")) return;
