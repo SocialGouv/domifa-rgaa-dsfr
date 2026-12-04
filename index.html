@@ -1115,7 +1115,7 @@ function rBoard() {
     </div>
     <ol class="bd-how" aria-label="Comment ça marche">
       <li><b>Le développeur</b> ouvre un ticket en vue Dév et coche les actions « À faire ».</li>
-      <li>Il teste sur la préprod avec « Comment tester » (liens directs), puis clique « Prêt à recetter ».</li>
+      <li>Il teste sur le site de recette avec « Comment tester » (liens directs), puis clique « Prêt à recetter ».</li>
       <li><b>Le PO</b> ouvre le ticket en vue PO, coche chaque vérification OK ou KO et ajoute une note.</li>
       <li>Tout OK : <b>validé</b>. Un KO : <b>refusé</b>, le ticket revient au développeur avec les notes.</li></ol>`;
 }
@@ -1798,17 +1798,18 @@ let TK_VUE = (() => { try { return localStorage.getItem("rgaa-tk-vue") === "po" 
 const TK_LEAD = { dev: "Un ticket par critère RGAA : ce que disent les audits, ce qu'on trouve dans le code en production (écrans non audités compris), ce qu'il faut faire et comment le tester.",
   po: "Pour les personnes qui relisent et valident les corrections : ce qui posait problème, où le vérifier, comment, et le résultat attendu. Sans code." };
 // sélecteur Vue Dév / Vue PO + menu d'export, en tête du panneau du ticket
-// liens vers la préprod (../domifa : domifa-preprod / mon-domifa-preprod.ovh.fabrique.social.gouv.fr), paramètres remplacés par des valeurs fictives
-const PREPROD = { domifa: "https://domifa-preprod.ovh.fabrique.social.gouv.fr", mon: "https://mon-domifa-preprod.ovh.fabrique.social.gouv.fr" };
+// liens vers l'environnement de recette (plateforme Atlas), paramètres remplacés par des valeurs fictives
+const RECETTE_HOTE = "env-01kzaxkmawqk0nzjgpbxgrzq50.dev.atlas-prod.public-cloud.social.gouv.fr";
+const PREPROD = { domifa: `https://domifa-dev.${RECETTE_HOTE}`, mon: `https://mon-domifa-dev.${RECETTE_HOTE}` };
 const FAUX = { id: "12345", region: "11", uuid: "00000000-0000-0000-0000-000000000000" };
 const preprodUrl = r => { const p = String(r).split(" ")[0]; if (!p.startsWith("/")) return ""; return PREPROD[SPACE] + p.replace(/:([a-zA-Z]+)/g, (m, k) => FAUX[k] || FAUX.id); };
 const scrLink = (r, txt = r) => { const u = preprodUrl(r); const label = String(txt).replace(/:([a-zA-Z]+)/g, (m, k) => FAUX[k] || FAUX.id);
-  return u ? `<a href="${esc(u)}" target="_blank" rel="noopener" title="${esc(label)} (préprod) - nouvelle fenêtre">${esc(label)}</a>` : `<code>${esc(txt)}</code>`; };
+  return u ? `<a href="${esc(u)}" target="_blank" rel="noopener" title="${esc(label)} (site de recette) - nouvelle fenêtre">${esc(label)}</a>` : `<code>${esc(txt)}</code>`; };
 // remplace chaque route trouvée dans un texte par un lien préprod (HTML) ou par l'URL complète (exports texte)
 const ROUTE_RE = /(?:mon:)?(\/[a-z0-9\-\/:]*[a-z0-9:])/gi;
 const routesHtml = str => { let out = "", last = 0; String(str).replace(ROUTE_RE, (m, r, i) => { out += esc(String(str).slice(last, i)) + scrLink(r); last = i + m.length; return m; }); return out + esc(String(str).slice(last)); };
 const routesTxt = str => String(str).replace(ROUTE_RE, (m, r) => preprodUrl(r) || m);
-const fauxNote = list => list.some(([r]) => /:[a-zA-Z]/.test(r)) ? `<p class="scr-note">Liens vers la préprod. Les numéros de dossier (${FAUX.id}…) sont fictifs : remplacez-les par un dossier de test.</p>` : "";
+const fauxNote = list => list.some(([r]) => /:[a-zA-Z]/.test(r)) ? `<p class="scr-note">Liens vers le site de recette. Les numéros de dossier (${FAUX.id}…) sont fictifs : remplacez-les par un dossier de test.</p>` : "";
 const scrCols = (list, fmt) => { const a = list.filter(x => x[1]), n = list.filter(x => !x[1]);
   return `<div class="scr-cols">${[[a, "Écrans audités", "fr-icon-eye-line"], [n, "Jamais audités", "fr-icon-eye-off-line"]].filter(x => x[0].length).map(([l, h, i]) => `<div><p class="scr-h"><span class="${i} fr-icon--sm" aria-hidden="true"></span> ${h} (${l.length})</p><ul>${l.map(fmt).join("")}</ul></div>`).join("")}</div>`; };
 const vueBar = (t, exports) => `<div class="tk-vbar">
@@ -1828,7 +1829,7 @@ function rTk() {
   if (!all.length) { $("#tk").innerHTML = `<p class="muted">Aucun ticket pour ${SP[SPACE].label} pour l'instant.</p>`; return; }
   // à la première ouverture, on montre d'abord ce qui attend une recette (s'il y en a)
   if (RC_F === undefined) RC_F = all.some(t => RC_GROUPES.arecetter[1].includes(tkEtat(t))) ? "arecetter" : null;
-  const L = all.filter(t => (!TK_F || t.verdict === TK_F) && (!TK_O || tkOrig(t) === TK_O) && rcDansFiltre(t)).sort((x, y) => RC_F === null ? 0 : (PRIO[x.priorite] ?? 3) - (PRIO[y.priorite] ?? 3));
+  const L = all.filter(t => (!TK_F || t.verdict === TK_F) && (!TK_O || tkOrig(t) === TK_O) && (rcDansFiltre(t) || t.id === TK_SEL)).sort((x, y) => RC_F === null ? 0 : (PRIO[x.priorite] ?? 3) - (PRIO[y.priorite] ?? 3));
   const nG = etats => all.filter(t => etats.includes(tkEtat(t))).length;
   const filtreEtat = `<div class="tk-etats" role="group" aria-label="Filtrer les tickets par état">${[...Object.entries(RC_GROUPES).map(([k, [l, e]]) => [k, l, nG(e)]), ["", "Tous", all.length]]
     .map(([k, l, n]) => `<button type="button" class="fr-tag" data-rcf="${k}" aria-pressed="${(RC_F ?? "") === k}">${l} (${n})</button>`).join("")}</div>`;
@@ -1919,7 +1920,7 @@ function agentMd(t) {
     `Titre : ${t.titre}`, "", `Problème : ${t.resume}`, "",
     "Constats (fichier:ligne, écran) :", ...t.constatsCode.map(c => `- ${c.fichier}:${c.ligne} (${routesTxt(c.route)}) : ${c.constat}`), "",
     "À faire :", ...t.actions.map(a => `- ${a}`), "",
-    "Vérifier ensuite sur la préprod :", ...t.tests.map(x => `- ${routesTxt(x.ecran)} : ${x.comment} Outil : ${x.outil}. Attendu : ${x.attendu}`), "",
+    "Vérifier ensuite sur le site de recette :", ...t.tests.map(x => `- ${routesTxt(x.ecran)} : ${x.comment} Outil : ${x.outil}. Attendu : ${x.attendu}`), "",
     ...(t.acceptation.length ? ["Critères d'acceptation :", ...t.acceptation.map(a => `- ${a}`)] : [])].join("\n");
 }
 // en-tête identique en vue Dév et en vue PO
@@ -1936,7 +1937,7 @@ function tkDetail(t, embed = false) {
     ${screens.length ? `<div class="tk-scrwrap">${scrCols(screens, ([r]) => `<li>${routesHtml(r)}</li>`)}${fauxNote(screens)}</div>` : ""}
     ${embed ? "" : rcDecision(t, true)}
     ${t.actions.length ? sec("fr-icon-todo-line", "À faire" + (p.nTodo ? ` (${p.todo}/${p.nTodo})` : ""), `<ul class="tk-todo">${t.actions.map((a, i) => { const [f, txt] = splitFile(a); return `<li><input type="checkbox" id="td-${esc(t.id)}-${i}" data-tktodo="${esc(t.id)}|${i}" ${st.todo[i] ? "checked" : ""}><label for="td-${esc(t.id)}-${i}">${esc(txt.charAt(0).toUpperCase() + txt.slice(1))}</label>${f ? fref(f) : ""}</li>`; }).join("")}</ul>`, ` <span class="tk-h-act"><button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-clipboard-line fr-btn--icon-left" data-ntcopy="${esc(t.id)}|agent" title="Copie le ticket avec les fichiers et lignes, à coller dans un agent de code">Copier pour un agent</button><span class="nt-ok" aria-live="polite" id="ntok-agent-${esc(t.id)}"></span></span>`) : ""}
-    ${t.tests.length ? sec("fr-icon-test-tube-line", "Comment tester", `<p class="small fr-mb-1w">Sur la préprod, une fois la correction déployée. Le PO refera les mêmes vérifications.</p>${testSteps(t, false)}`) : ""}
+    ${t.tests.length ? sec("fr-icon-test-tube-line", "Comment tester", `<p class="small fr-mb-1w">Sur le site de recette, une fois la correction déployée. Le PO refera les mêmes vérifications.</p>${testSteps(t, false)}`) : ""}
     ${t.acceptation.length ? sec("fr-icon-checkbox-circle-line", "Critères d'acceptation", `<ul class="small">${t.acceptation.map(a => `<li>${esc(a)}</li>`).join("")}</ul>`) : ""}
     ${t.constatsCode.length ? sec("fr-icon-search-line", "Ce qu'on a trouvé dans le code", `<div class="tk-finds">${t.constatsCode.map(c => `<div class="tk-find ${c.audite ? "" : "na"}"><div><p class="fr-mb-1v"><span class="tk-route">${routesHtml(c.route)}</span> <span class="tk-badge ${c.audite ? "" : "na"}">${c.audite ? "écran audité" : "jamais audité"}</span>${cAjout(c) ? ` <span class="tk-badge aj">ajouté, hors audit</span>` : ""}</p><p class="fr-mb-0">${esc(c.constat)}</p></div>${fref(c.fichier, c.ligne)}</div>`).join("")}</div>`, ` <span class="tk-ref">${esc(t.ref)}</span>`) : ""}
     <details class="tk-sec tk-off"><summary><span class="fr-icon-file-text-line" aria-hidden="true"></span> Preuves : audits, captures, fiabilité de l'analyse</summary>
@@ -2092,8 +2093,8 @@ function etatBar(t, vue) {
   const btn = (attr, ico, txt, cls = "") => `<button class="fr-btn fr-btn--sm ${cls} ${ico} fr-btn--icon-left" ${attr}="${esc(t.id)}">${txt}</button>`;
   const M = vue === "dev" ? {
     afaire: ["Personne n'a commencé ce ticket. Cochez les actions « À faire » au fur et à mesure, testez avec « Comment tester », puis signalez-le prêt.", btn("data-tkpret", "fr-icon-send-plane-line", "Prêt à recetter")],
-    dev: ["Correction en cours. Quand les actions sont faites et vos tests passent sur la préprod, envoyez-le en recette.", btn("data-tkpret", "fr-icon-send-plane-line", "Prêt à recetter")],
-    preprod: ["La relecture du code estime toutes les remarques corrigées, mais la correction n'est pas encore en production. Vérifiez sur la préprod, puis envoyez-le en recette.", btn("data-tkpret", "fr-icon-send-plane-line", "Prêt à recetter")],
+    dev: ["Correction en cours. Quand les actions sont faites et vos tests passent sur le site de recette, envoyez-le en recette.", btn("data-tkpret", "fr-icon-send-plane-line", "Prêt à recetter")],
+    preprod: ["La relecture du code estime toutes les remarques corrigées, mais la correction n'est pas encore en production. Vérifiez sur le site de recette, puis envoyez-le en recette.", btn("data-tkpret", "fr-icon-send-plane-line", "Prêt à recetter")],
     livre: ["La relecture du code estime toutes les remarques corrigées en production. Envoyez-le en recette.", btn("data-tkpret", "fr-icon-send-plane-line", "Prêt à recetter")],
     pret: [`Envoyé en recette le ${d}. Le PO va le vérifier.`, btn("data-tkunpret", "fr-icon-arrow-go-back-line", "Annuler l'envoi", "fr-btn--tertiary")],
     cours: ["Le PO est en train de le vérifier.", ""],
@@ -2102,7 +2103,7 @@ function etatBar(t, vue) {
   : {
     afaire: ["Pas encore corrigé : le développeur ne l'a pas envoyé en recette. Vous pouvez déjà regarder ce qui posait problème.", ""],
     dev: ["Correction en cours côté développeur, pas encore prête à vérifier.", ""],
-    preprod: ["Corrigé dans le code d'après la relecture, mais pas encore en production : à vérifier sur la préprod.", ""],
+    preprod: ["Corrigé dans le code d'après la relecture, mais pas encore en production : à vérifier sur le site de recette.", ""],
     livre: ["Corrigé en production d'après la relecture du code : vous pouvez le recetter.", ""],
     pret: [`Prêt à recetter depuis le ${d}. Faites les vérifications ci-dessous (OK ou KO), puis ajoutez une note.`, ""],
     cours: ["Recette commencée : terminez les vérifications, puis ajoutez une note.", ""],
@@ -2140,7 +2141,7 @@ function rcDetail(t) {
     ${etatBar(t, "po")}
     ${sec("fr-icon-error-warning-line", "Ce qui posait problème", `<p class="fr-mb-0">${esc(t.resume)}</p>`)}
     ${shotsSec(t, "Avant correction : captures de l'audit")}
-    ${scr.length ? sec("fr-icon-eye-line", "Où vérifier", scrCols(scr, ([rt]) => `<li>${rt === "*" ? "Toutes les pages du site" : (scrLabel(rt) ? esc(scrLabel(rt)) + " : " : "") + scrLink(rt, preprodUrl(rt) || rt)}${rcAcces(rt) ? ` <span class="muted">· ${rcAcces(rt)}</span>` : ""}</li>`) + `<p class="scr-note"><strong>Site de recette (préprod) :</strong> <a href="${PREPROD[SPACE]}" target="_blank" rel="noopener" title="${PREPROD[SPACE]} - nouvelle fenêtre">${PREPROD[SPACE]}</a>. Les liens ci-dessus y mènent.</p>` + fauxNote(scr)) : ""}
+    ${scr.length ? sec("fr-icon-eye-line", "Où vérifier", scrCols(scr, ([rt]) => `<li>${rt === "*" ? "Toutes les pages du site" : (scrLabel(rt) ? esc(scrLabel(rt)) + " : " : "") + scrLink(rt, preprodUrl(rt) || rt)}${rcAcces(rt) ? ` <span class="muted">· ${rcAcces(rt)}</span>` : ""}</li>`) + `<p class="scr-note"><strong>Site de recette :</strong> <a href="${PREPROD[SPACE]}" target="_blank" rel="noopener" title="${PREPROD[SPACE]} - nouvelle fenêtre">${PREPROD[SPACE]}</a>. Les liens ci-dessus y mènent.</p>` + fauxNote(scr)) : ""}
     ${t.tests.length ? sec("fr-icon-test-tube-line", `Vérifications (${Object.values(ts).filter(x => x === "ok").length}/${t.tests.length})`, testSteps(t, true)) : ""}
     ${t.acceptation.length ? sec("fr-icon-checkbox-circle-line", "Critères d'acceptation", `<ul class="tk-todo">${t.acceptation.map((a, i) => `<li><input type="checkbox" id="rca-${esc(t.id)}-${i}" data-rcacc="${esc(t.id)}|${i}" ${r.acc[i] ? "checked" : ""}><label for="rca-${esc(t.id)}-${i}">${esc(a)}</label></li>`).join("")}</ul>`) : ""}
     ${tkRemarques(t)}
@@ -2188,7 +2189,7 @@ async function rcSave(id) {
 const rcTouch = id => { rcS(id).at = new Date().toISOString(); save(); };
 document.addEventListener("click", e => {
   if (!e.target.closest("#tk")) return;
-  const f = e.target.closest("[data-rcf]"); if (f) { RC_F = f.dataset.rcf === "" || RC_F === f.dataset.rcf ? null : f.dataset.rcf; rTk(); return; }
+  const f = e.target.closest("[data-rcf]"); if (f) { RC_F = f.dataset.rcf === "" || RC_F === f.dataset.rcf ? null : f.dataset.rcf; TK_SEL = null; rTk(); return; }
   const g = e.target.closest("[data-rcg]"); if (g) { RC_G = g.dataset.rcg; rRc(); return; }
   const x = e.target.closest("[data-rctest]"); if (x) { const [id, i, k] = x.dataset.rctest.split("|"); tkS(id).tests[i] = k; rcTouch(id); rRc(); return; }
   const sv = e.target.closest("[data-rcsave]"); if (sv) rcSave(sv.dataset.rcsave);
