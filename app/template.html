@@ -186,7 +186,9 @@
   .crow3 { display:grid; grid-template-columns: minmax(13rem,1.6fr) 9rem minmax(10rem,1.5fr) minmax(10rem,1.5fr); gap:.8rem; align-items:start; padding:.6rem 1rem; border-bottom:1px solid #eee; }
   @media (max-width: 62em) { .crow3 { grid-template-columns:1fr; } }
   .crow3-h { font-size:var(--fs-xs); font-weight:800; text-transform:uppercase; color:#666; background:#f6f6f6; position:sticky; top:0; z-index:1; }
-  .sp-tools { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:flex-end; gap:.5rem 1rem; }
+  .um { position:relative; display:flex; justify-content:flex-end; } .um-chevron { margin-left:.35rem; } #um-btn[aria-expanded="true"] .um-chevron { transform:rotate(180deg); }
+  .um-panel { position:absolute; right:0; top:calc(100% + .25rem); z-index:2000; width:19rem; max-width:calc(100vw - 2rem); background:#fff; padding:1rem 1.25rem 1.25rem; box-shadow:0 6px 18px rgba(0,0,18,.16); border:1px solid #ddd; text-align:left; }
+  .um-etq { display:block; color:#666; margin-bottom:.15rem; } .um-nom strong { display:block; }
   .sp-tools .fr-segmented__legend { font-size:var(--fs-xs); margin-bottom:.25rem; }
   .sync-bar { background:var(--background-alt-grey); border-bottom:1px solid var(--border-default-grey); }
   .sync-msg { margin:0; padding:.4rem 0; font-size:var(--fs-xs); color:var(--text-mention-grey); }
@@ -498,12 +500,16 @@
     <div class="fr-header__brand fr-enlarge-link"><div class="fr-header__brand-top"><div class="fr-header__logo"><p class="fr-logo">République<br>Française</p></div></div>
       <div class="fr-header__service"><a href="#suivi" title="Accueil — Suivi RGAA DomiFa"><p class="fr-header__service-title">Suivi RGAA <span id="sp-title">DomiFa</span></p></a>
       <p class="fr-header__service-tagline">Pilotage de la mise en conformité — DomiFa et Mon DomiFa</p></div></div>
-    <div class="fr-header__tools"><div class="sp-tools">
-      <fieldset class="fr-segmented fr-segmented--sm" id="sp-switch"><legend class="fr-segmented__legend">Espace de suivi</legend><div class="fr-segmented__elements">
-        <div class="fr-segmented__element"><input value="domifa" type="radio" id="sp-domifa" name="space" checked><label class="fr-icon-building-line fr-label" for="sp-domifa">DomiFa · structures</label></div>
-        <div class="fr-segmented__element"><input value="mon" type="radio" id="sp-mon" name="space"><label class="fr-icon-user-line fr-label" for="sp-mon">Mon DomiFa · domiciliés</label></div>
-      </div></fieldset>
-      <button type="button" class="fr-btn fr-btn--tertiary-no-outline fr-btn--sm fr-icon-account-line fr-btn--icon-left" id="qui-btn" data-qui title="Votre nom, joint à vos notes et signalements">Indiquer mon nom</button>
+    <div class="fr-header__tools"><div class="um">
+      <button type="button" class="fr-btn fr-btn--tertiary fr-icon-account-circle-line fr-btn--icon-left" id="um-btn" aria-expanded="false" aria-controls="um-panel"><span id="um-lib">Mon compte</span><span class="fr-icon-arrow-down-s-line fr-icon--sm um-chevron" aria-hidden="true"></span></button>
+      <div class="um-panel" id="um-panel" hidden>
+        <p class="um-nom fr-mb-1w"><span class="fr-text--xs um-etq">Votre nom</span><strong id="qui-nom-aff">Non renseigné</strong></p>
+        <button type="button" class="fr-btn fr-btn--tertiary fr-btn--sm fr-icon-edit-line fr-btn--icon-left" id="qui-btn" data-qui>Changer de nom</button>
+        <fieldset class="fr-fieldset fr-mt-3w fr-mb-0" id="sp-switch"><legend class="fr-fieldset__legend--regular fr-fieldset__legend fr-text--xs um-etq">Espace de suivi</legend>
+          <div class="fr-fieldset__element"><div class="fr-radio-group fr-radio-group--sm"><input value="domifa" type="radio" id="sp-domifa" name="space" checked><label class="fr-label" for="sp-domifa">DomiFa <span class="fr-hint-text">Application des structures</span></label></div></div>
+          <div class="fr-fieldset__element fr-mb-0"><div class="fr-radio-group fr-radio-group--sm"><input value="mon" type="radio" id="sp-mon" name="space"><label class="fr-label" for="sp-mon">Mon DomiFa <span class="fr-hint-text">Portail des personnes domiciliées</span></label></div></div>
+        </fieldset>
+      </div>
     </div></div>
   </div></div></div>
   <div class="fr-header__menu"><div class="fr-container">
@@ -2047,9 +2053,9 @@ function rcMd(t) {
   const scr = rcScreens(t), cell = x => String(x).replace(/\|/g, "/").replace(/\n/g, " ");
   return [`# [RGAA ${t.critere}] ${t.titre}`, "",
     `**Espace** : ${SP[t.espace].label} · **Verdict** : ${TK_V[t.verdict].l}${TK_ORIG[tkOrig(t)] ? ` · **Origine** : ${TK_ORIG[tkOrig(t)][0]}` : ""}${t.priorite ? ` · **Priorité** : ${t.priorite}` : ""} · **Critère** : RGAA ${t.critere}, ${CRIT[t.critere]?.title || ""}`, "",
-    ...(t.araFaitFoi ? ["> **L'audit Ara fait foi.** " + t.araFaitFoi, ""] : []),
+    ...(t.araEnAttente ? ["> " + t.araEnAttente, ""] : []),
     ...(t.probleme ? ["## Ce qui posait problème", "**" + t.probleme.bref + "**", "", ...t.probleme.points.map(p => "- " + p), ""] : []),
-    ...(t.probleme && !t.araFaitFoi ? [] : [t.araFaitFoi ? "## Avis de l'analyse outillée" : "## Ce qui posait problème", t.resume, ""]),
+    ...(t.probleme ? [] : ["## Ce qui posait problème", t.resume, ""]),
     ...(scr.length ? ["## Où vérifier", ...scr.map(([r, a]) => `- ${rcRouteTxt(r)}${a ? "" : " — non mentionné dans l'audit"}${rcAcces(r) ? " — " + rcAcces(r) : ""}`), ""] : []),
     ...(t.tests.length ? ["## Vérifications", "| # | Écran | Ce qu'il faut faire | Outil | Attendu |", "|---|---|---|---|---|", ...t.tests.map((x, i) => `| ${i + 1} | ${cell(routesTxt(x.ecran))} | ${cell(x.comment)} | ${cell(x.outil)} | ${cell(x.attendu)} |`), "", ...t.tests.map((x, i) => `- [ ] Vérification ${i + 1} OK`), ""] : []),
     ...(t.acceptation.length ? ["## Critères d'acceptation", ...t.acceptation.map(a => `- [ ] ${a}`), ""] : []),
@@ -2199,9 +2205,9 @@ function rcDetail(t) {
   const sec = (ico, title, body) => `<section class="tk-sec"><h4><span class="${ico}" aria-hidden="true"></span>${title}</h4>${body}</section>`;
   return `${tkHeader(t)}
     ${etatBar(t, "po")}
-    ${t.araFaitFoi ? `<div class="fr-callout fr-callout--orange-terre-battue fr-py-2w fr-mb-2w"><p class="fr-callout__title fr-text--md fr-mb-1v">L'audit Ara fait foi</p><p class="fr-callout__text fr-text--sm">${esc(t.araFaitFoi)}</p></div>` : ""}
+    ${t.araEnAttente ? `<div class="fr-alert fr-alert--info fr-alert--sm fr-mb-3w"><p>${esc(t.araEnAttente)}</p></div>` : ""}
     ${t.probleme ? sec("fr-icon-error-warning-line", "Ce qui posait problème", `<p class="fr-mb-1w"><strong>${esc(t.probleme.bref)}</strong></p><ul class="fr-mb-0">${t.probleme.points.map(p => { const i = p.indexOf(" : "); return `<li>${i > 0 ? `<strong>${esc(p.slice(0, i))}</strong> : ${esc(p.slice(i + 3))}` : esc(p)}</li>`; }).join("")}</ul>`) : ""}
-    ${t.probleme && !t.araFaitFoi ? "" : sec("fr-icon-error-warning-line", t.araFaitFoi ? "Avis de l'analyse outillée" : "Ce qui posait problème", `<p class="fr-mb-0">${esc(t.resume)}</p>`)}
+    ${t.probleme ? "" : sec("fr-icon-error-warning-line", "Ce qui posait problème", `<p class="fr-mb-0">${esc(t.resume)}</p>`)}
     ${shotsSec(t, "Avant correction : captures de l'audit")}
     ${scr.length ? sec("fr-icon-eye-line", "Où vérifier", scrCols(scr, ([rt]) => `<li>${scrNom(rt)}${rcAcces(rt) ? ` <span class="muted">· ${rcAcces(rt)}</span>` : ""}</li>`) + `<p class="scr-note"><strong>Site de recette :</strong> <a href="${PREPROD[SPACE]}" target="_blank" rel="noopener" title="${PREPROD[SPACE]} - nouvelle fenêtre">${PREPROD[SPACE]}</a>. Les liens ci-dessus y mènent.</p>` + fauxNote(scr)) : ""}
     ${t.tests.length ? sec("fr-icon-test-tube-line", `Vérifications (${Object.values(ts).filter(x => x === "ok").length}/${t.tests.length})`, testSteps(t, true)) : ""}
@@ -2292,7 +2298,13 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-exp]
   else if (k === "bilan") EXP.bilan(all); else if (k === "sig") sigCsv(); else if (k === "tickets") EXP.tickets(all); else if (k === "md") EXP.md(all); else if (k === "notion") notionCsv(all); });
 /* ---------- qui êtes-vous ? le nom est demandé une fois, puis joint aux notes de recette et aux signalements ---------- */
 let NOM = ""; try { NOM = (localStorage.getItem("rgaa-nom") || localStorage.getItem("rgaa-sig-nom") || "").slice(0, 80); } catch (e) {}
-const quiMaj = () => { const b = $("#qui-btn"); if (b) b.textContent = NOM || "Indiquer mon nom"; };
+const quiMaj = () => { $("#qui-btn").textContent = NOM ? "Changer de nom" : "Indiquer mon nom"; $("#qui-nom-aff").textContent = NOM || "Non renseigné"; $("#um-lib").textContent = (NOM ? NOM + " · " : "") + SP[SPACE].label; };
+// menu de l'en-tête : nom de la personne et espace de suivi
+const umFermer = retour => { if ($("#um-panel").hidden) return; $("#um-panel").hidden = true; $("#um-btn").setAttribute("aria-expanded", "false"); if (retour) $("#um-btn").focus(); };
+$("#um-btn").addEventListener("click", () => { const o = $("#um-panel").hidden; $("#um-panel").hidden = !o; $("#um-btn").setAttribute("aria-expanded", String(o)); });
+document.addEventListener("click", e => { if (!e.target.closest(".um") || e.target.closest("[data-qui]")) umFermer(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") umFermer(true); });
+document.querySelectorAll('input[name="space"]').forEach(r => r.addEventListener("change", () => setTimeout(() => { quiMaj(); umFermer(true); }, 0)));
 function quiOuvrir() {
   $("#dlg-t").textContent = "Qui êtes-vous ?";
   $("#dlg-b").innerHTML = `<form id="qui-form"><div class="fr-input-group"><label class="fr-label" for="qui-nom">Votre prénom et votre nom <span class="fr-hint-text">Il est joint à vos notes de recette et à vos signalements, visibles par l'équipe. Il est gardé dans ce navigateur.</span></label><input class="fr-input" id="qui-nom" maxlength="80" autocomplete="name" value="${esc(NOM)}"></div>
