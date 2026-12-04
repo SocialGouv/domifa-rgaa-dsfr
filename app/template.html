@@ -301,7 +301,10 @@
   .sh-more summary { font-size:var(--fs-sm); color:var(--text-action-high-blue-france); cursor:pointer; margin-top:.5rem; }
   .tk-side { display:flex; flex-direction:column; align-items:flex-end; gap:.5rem; } .tk-side .rc-sum { margin:0; font-size:var(--fs-sm); }
   .tk-rcst { font-weight:700; } .tk-rcst.rc-st-ok { color:#18753c; } .tk-rcst.rc-st-ko { color:#ce0500; } .tk-rcst.rc-st-cours { color:#0063cb; }
-  .tk-filters { display:flex; flex-direction:column; gap:.6rem; } 
+  .tk-filters { display:flex; flex-direction:column; gap:.6rem; }
+  .tk-top-etats { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem 1rem; margin-bottom:1rem; }
+  .tk-etats { display:flex; flex-wrap:wrap; gap:.5rem; }
+  
   .or-audit { --v:#000091; --vb:#e3e3fd; } .or-contact { --v:#b34000; --vb:#fff4ec; } .or-ajout { --v:#6e445a; --vb:#fee7fc; }
   .tk-tag { display:inline-block; width:max-content; font-size:var(--fs-xs); font-weight:700; line-height:1.5; letter-spacing:.01em; padding:0 .4rem; margin-bottom:.2rem; border-radius:.2rem; color:var(--v); background:var(--vb); border:1px solid var(--v); }
   .tk-head .tk-tag { margin:0 0 .25rem; }
@@ -957,13 +960,28 @@ const KEY = "rgaa-domifa-suivi-v1";
 let S = { items: {} };
 try { S = JSON.parse(localStorage.getItem(KEY)) || S; } catch (e) {}
 let SERVER = false, GRIST_DIRECT = false, saveTimer = null;
+// Page publiée : toute entrée modifiée ici est notée dans S.attente tant qu'elle n'est pas enregistrée dans Grist.
+// Au chargement suivant, ces entrées l'emportent sur ce qu'on relit (Grist ou suivi publié) : rien n'est perdu
+// si Grist est injoignable, en lecture seule, ou si la page est fermée avant l'envoi.
+const SECTIONS_SUIVI = ["items", "tk", "rc", "ch", "obj", "p80pin", "notion"];
+let VU = null; // dernier état connu de chaque entrée, pour repérer ce qui vient de changer
+const empreinte = () => { const o = {}; for (const sec of SECTIONS_SUIVI) for (const [k, v] of Object.entries(S[sec] || {})) o[sec + "\n" + k] = JSON.stringify(v); return o; };
+const noterAttente = () => { if (!VU) return; const e = empreinte(); S.attente ??= {}; for (const k of Object.keys(e)) if (e[k] !== VU[k]) S.attente[k] = 1; VU = e; };
 const save = () => {
+  if (!SERVER) noterAttente();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
   if (GRIST_DIRECT) { // page publiée, document Grist ouvert en écriture : on y envoie ce qui a changé
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => window.__RGAA_GRIST_ECRIRE(S, S.rcLog || [])
-      .then(n => { if (n) setSync(`Suivi enregistré dans Grist à ${new Date().toLocaleTimeString("fr-FR")} : visible par toute l'équipe.`, false, "info"); })
-      .catch(e => setSync("Enregistrement dans Grist impossible (" + e.message + ") : la modification reste dans ce navigateur.", false)), 800);
+    saveTimer = setTimeout(() => {
+      const envoyees = Object.keys(S.attente || {}), notes = (S.rcLog || []).length;
+      window.__RGAA_GRIST_ECRIRE(S, S.rcLog || [])
+        .then(n => {
+          for (const k of envoyees) delete S.attente[k]; // enregistrées : Grist fait foi désormais
+          try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+          if (n || envoyees.length || notes) setSync(`Suivi enregistré dans Grist à ${new Date().toLocaleTimeString("fr-FR")} : visible par toute l'équipe.`, false, "info");
+        })
+        .catch(e => setSync("Enregistrement dans Grist impossible (" + e.message + ") : la modification est gardée dans ce navigateur et sera renvoyée au prochain chargement.", false));
+    }, 800);
     return;
   }
   if (!SERVER) return;
@@ -991,12 +1009,20 @@ async function init() {
   } else {
     // notes de recette de ce navigateur pas encore dans le journal lu (Grist ou suivi publié)
     const dejaNotees = new Set(recette.map(e => `${e.at}|${e.id}`));
-    S = { ...loc, ...srv, items: srv.items, rcLog: (loc.rcLog || []).filter(e => !dejaNotees.has(`${e.at}|${e.id}`)) };
-    GRIST_DIRECT = !!(gristDirect && gristEcriture); save();
+    // entrées modifiées dans ce navigateur et pas encore enregistrées dans Grist : elles l'emportent sur ce qu'on vient de lire
+    const attente = {};
+    for (const k of Object.keys(loc.attente || {})) {
+      const i = k.indexOf("\n"), sec = k.slice(0, i), cle = k.slice(i + 1);
+      if (!SECTIONS_SUIVI.includes(sec) || loc[sec]?.[cle] === undefined) continue;
+      (srv[sec] ??= {})[cle] = loc[sec][cle]; attente[k] = 1;
+    }
+    S = { ...loc, ...srv, items: srv.items, attente, rcLog: (loc.rcLog || []).filter(e => !dejaNotees.has(`${e.at}|${e.id}`)) };
+    GRIST_DIRECT = !!(gristDirect && gristEcriture); VU = empreinte(); save();
     RC_LOG = [...recette, ...(S.rcLog || [])];
     const d = grist || publie;
+    const nAtt = Object.keys(attente).length, gardees = nAtt ? ` ${nAtt} modification(s) faite(s) ici attendent d'être enregistrées dans Grist : elles sont gardées dans ce navigateur.` : "";
     if (GRIST_DIRECT) setSync(`Suivi partagé dans Grist, lu le ${quand(d)}. Vos modifications sont enregistrées dans Grist pour toute l'équipe.`, false, "info"); else
-    setSync(`${gristDirect ? "Suivi lu en direct dans Grist" : grist ? "Suivi synchronisé avec Grist" : "Version publiée"}${d ? " le " + quand(d) : ""}. Les modifications que vous faites ici restent dans votre navigateur : faites-les dans Grist pour les partager.`, false, "info");
+    setSync(gardees.trimStart() + (gardees ? " " : "") + `${gristDirect ? "Suivi lu en direct dans Grist" : grist ? "Suivi synchronisé avec Grist" : "Version publiée"}${d ? " le " + quand(d) : ""}. Les modifications que vous faites ici sont gardées dans ce navigateur, pas partagées : faites-les dans Grist pour les partager.`, false, "info");
   }
   route();
   window.__RGAA_PRET?.();
@@ -1800,7 +1826,12 @@ document.addEventListener("change", e => { if (e.target.name === "tk-vue") { } i
 function rTk() {
   const all = tkList();
   if (!all.length) { $("#tk").innerHTML = `<p class="muted">Aucun ticket pour ${SP[SPACE].label} pour l'instant.</p>`; return; }
-  const L = all.filter(t => (!TK_F || t.verdict === TK_F) && (!TK_O || tkOrig(t) === TK_O) && (RC_F === null || tkEtat(t) === RC_F)).sort((x, y) => RC_F === null ? 0 : (PRIO[x.priorite] ?? 3) - (PRIO[y.priorite] ?? 3));
+  // à la première ouverture, on montre d'abord ce qui attend une recette (s'il y en a)
+  if (RC_F === undefined) RC_F = all.some(t => RC_GROUPES.arecetter[1].includes(tkEtat(t))) ? "arecetter" : null;
+  const L = all.filter(t => (!TK_F || t.verdict === TK_F) && (!TK_O || tkOrig(t) === TK_O) && rcDansFiltre(t)).sort((x, y) => RC_F === null ? 0 : (PRIO[x.priorite] ?? 3) - (PRIO[y.priorite] ?? 3));
+  const nG = etats => all.filter(t => etats.includes(tkEtat(t))).length;
+  const filtreEtat = `<div class="tk-etats" role="group" aria-label="Filtrer les tickets par état">${[...Object.entries(RC_GROUPES).map(([k, [l, e]]) => [k, l, nG(e)]), ["", "Tous", all.length]]
+    .map(([k, l, n]) => `<button type="button" class="fr-tag" data-rcf="${k}" aria-pressed="${(RC_F ?? "") === k}">${l} (${n})</button>`).join("")}</div>`;
   if (!L.find(t => t.id === TK_SEL)) TK_SEL = L[0]?.id || null;
   RC_SEL = TK_SEL;
   const nE = k => all.filter(t => tkEtat(t) === k).length, nOk = nE("ok");
@@ -1829,13 +1860,25 @@ function rTk() {
   const sel = all.find(t => t.id === TK_SEL);
   const exports = `<button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-download-line fr-btn--icon-left" id="tk-md">Tous les tickets (Markdown)</button><button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-download-line fr-btn--icon-left" id="tk-csv">Tous les tickets (CSV)</button><button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-table-line fr-btn--icon-left" id="tk-notion" title="Fichier à importer dans Notion (Importer → CSV) pour créer la base de suivi">CSV base Notion</button><button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-download-line fr-btn--icon-left" id="rc-csv">Compte rendu de recette (CSV)</button>`;
   $("#tk-count").innerHTML = `<b>${nOk}</b> / ${all.length} validés en recette${nE("ko") ? ` · <span class="tk-na">${nE("ko")} refusé${nE("ko") > 1 ? "s" : ""}</span>` : ""}${nE("pret") ? ` · <b>${nE("pret")}</b> prêt${nE("pret") > 1 ? "s" : ""} à recetter` : ""}`;
-  $("#tk").innerHTML = `<div class="tk-top"><div class="tk-sels">${selects}</div></div>
+  $("#tk").innerHTML = `<div class="tk-top tk-top-etats">${filtreEtat}<button type="button" class="fr-btn fr-btn--secondary fr-icon-download-line fr-btn--icon-left" id="rc-export">Exporter (${L.length} ticket${L.length > 1 ? "s" : ""})</button></div>
+    <div class="tk-top"><div class="tk-sels">${selects}</div></div>
     <div class="tk-layout">
       <nav class="tk-list" aria-label="Liste des tickets">${groups.map(([g, ts, r]) => `<h2 class="fr-h6 fr-mt-2w fr-mb-1w">${esc(g)}${r && r !== "*" ? " " + scrLink(r) : ""}</h2><ul class="fr-raw-list">${ts.map(item).join("")}</ul>`).join("") || '<p>Aucun ticket pour ce filtre.</p>'}</nav>
       <div class="tk-detail" id="tk-detail" tabindex="-1">${vueBar(sel, exports)}${sel ? rcDetail(sel) : `<p class="fr-p-3w muted">Aucun ticket pour ce filtre.</p>`}</div>
     </div>`;
   $("#tk-notion").onclick = () => notionCsv(all);
   $("#tk-md").onclick = () => dl(`tickets-rgaa-${SPACE}-${DATA.built}.md`, all.map(tkMd).join("\n\n---\n\n"), "text/markdown");
+  $("#rc-export").onclick = () => {
+    const H = ["Ticket", "Critère RGAA", "Titre", "État", "Site de recette", "N°", "Écran à vérifier", "Ce qu'il faut faire", "Outil", "Résultat attendu", "Résultat", "Critères d'acceptation", "Notes de recette"];
+    const RES = { ok: "OK", ko: "KO" };
+    const rows = L.flatMap(t => {
+      const notes = RC_LOG.filter(e => e.id === t.id).map(e => `${new Date(e.at).toLocaleDateString("fr-FR")} : ${e.note}`).join("\n");
+      const debut = [t.id, t.critere, t.titre, ETATS[tkEtat(t)]?.[0] || "", PREPROD[SPACE]];
+      const lignes = t.tests.length ? t.tests.map((x, i) => [i + 1, routesTxt(x.ecran), x.comment, x.outil, x.attendu, RES[tkS(t.id).tests[i]] || "À faire"]) : [["", rcScreens(t).map(([r]) => rcRouteTxt(r)).join("\n"), "", "", "", ""]];
+      return lignes.map(l => [...debut, ...l, t.acceptation.join("\n"), notes]);
+    });
+    dl(`recette-rgaa-${SPACE}-${RC_F || "tous"}-${new Date().toISOString().slice(0, 10)}.csv`, "\ufeff" + [H, ...rows].map(r => r.map(csvCell).join(";")).join("\n"), "text/csv");
+  };
   $("#tk-csv").onclick = () => { const H = ["ID", "Espace", "Critère", "Titre", "Verdict", "Origine", "Priorité", "Charge", "Résumé", "À faire", "Tests", "Critères d'acceptation", "Constats code", "Remarques d'audit"];
     const rows = all.map(t => [t.id, SP[t.espace].label, t.critere, t.titre, TK_V[t.verdict].l, TK_ORIG[tkOrig(t)]?.[0] || "", t.priorite, t.effort, t.resume, t.actions.join("\n"), t.tests.map(x => `[${x.ref}] ${routesTxt(x.ecran)} — ${x.comment} (${x.outil}) → ${x.attendu}`).join("\n"), t.acceptation.join("\n"), t.constatsCode.map(c => `${c.route} (${c.audite ? "audité" : "non audité"}) ${c.fichier}:${c.ligne} — ${c.constat}`).join("\n"), t.constatsAudit.join(", ")]);
     dl(`tickets-rgaa-${SPACE}-${DATA.built}.csv`, "\ufeff" + [H, ...rows].map(r => r.map(csvCell).join(";")).join("\n"), "text/csv"); };
@@ -2017,7 +2060,10 @@ const OUTILS = [
 const outilsDe = txt => { const seen = new Set(), r = OUTILS.filter(([re, nom]) => re.test(txt) && !seen.has(nom) && seen.add(nom)); return r.length > 1 ? r.filter(([, nom]) => nom !== "Navigateur") : r; };
 const outilAide = txt => outilsDe(txt).map(([, nom, aide]) => `<details class="rc-aide"><summary>${esc(nom)}</summary><p>${esc(aide)}</p></details>`).join("");
 const RC_ST = { "": ["À recetter", "rc-st-todo", "fr-icon-time-line"], cours: ["En cours", "rc-st-cours", "fr-icon-refresh-line"], ok: ["Validé", "rc-st-ok", "fr-icon-check-line"], ko: ["Refusé", "rc-st-ko", "fr-icon-close-line"] };
-let RC_SEL = null, RC_F = null, RC_G = "theme", RC_LOG = [], RC_O = "";
+let RC_SEL = null, RC_F, RC_G = "theme", RC_LOG = [], RC_O = ""; // RC_F : undefined tant que le filtre par défaut n'est pas choisi, null = tous
+// filtres d'état proposés en tête de la liste des tickets : un libellé simple → les états qu'il regroupe
+const RC_GROUPES = { arecetter: ["À recetter", ["pret", "cours", "livre"]], ok: ["Validés", ["ok"]], ko: ["Refusés", ["ko"]], attente: ["Pas encore prêts", ["afaire", "dev", "preprod"]] };
+const rcDansFiltre = t => RC_F === null || RC_F === undefined || (RC_GROUPES[RC_F]?.[1] || [RC_F]).includes(tkEtat(t));
 const rcS = id => ((S.rc ??= {})[id] ??= { s: "", acc: {} });
 // état de recette déduit des vérifications : aucune = à recetter, une KO = refusé, toutes OK = validé, sinon en cours
 const rcStOf = (t, tests) => { const v = t.tests.map((_, i) => tests[i] || ""); return v.some(x => x === "ko") ? "ko" : v.length && v.every(x => x === "ok") ? "ok" : v.some(Boolean) ? "cours" : ""; };
@@ -2094,7 +2140,7 @@ function rcDetail(t) {
     ${etatBar(t, "po")}
     ${sec("fr-icon-error-warning-line", "Ce qui posait problème", `<p class="fr-mb-0">${esc(t.resume)}</p>`)}
     ${shotsSec(t, "Avant correction : captures de l'audit")}
-    ${scr.length ? sec("fr-icon-eye-line", "Où vérifier", scrCols(scr, ([rt]) => `<li>${rt === "*" ? "Toutes les pages" : (scrLabel(rt) ? esc(scrLabel(rt)) + " " : "") + routesHtml(rt)}${rcAcces(rt) ? ` <span class="muted">· ${rcAcces(rt)}</span>` : ""}</li>`) + fauxNote(scr)) : ""}
+    ${scr.length ? sec("fr-icon-eye-line", "Où vérifier", scrCols(scr, ([rt]) => `<li>${rt === "*" ? "Toutes les pages du site" : (scrLabel(rt) ? esc(scrLabel(rt)) + " : " : "") + scrLink(rt, preprodUrl(rt) || rt)}${rcAcces(rt) ? ` <span class="muted">· ${rcAcces(rt)}</span>` : ""}</li>`) + `<p class="scr-note"><strong>Site de recette (préprod) :</strong> <a href="${PREPROD[SPACE]}" target="_blank" rel="noopener" title="${PREPROD[SPACE]} - nouvelle fenêtre">${PREPROD[SPACE]}</a>. Les liens ci-dessus y mènent.</p>` + fauxNote(scr)) : ""}
     ${t.tests.length ? sec("fr-icon-test-tube-line", `Vérifications (${Object.values(ts).filter(x => x === "ok").length}/${t.tests.length})`, testSteps(t, true)) : ""}
     ${t.acceptation.length ? sec("fr-icon-checkbox-circle-line", "Critères d'acceptation", `<ul class="tk-todo">${t.acceptation.map((a, i) => `<li><input type="checkbox" id="rca-${esc(t.id)}-${i}" data-rcacc="${esc(t.id)}|${i}" ${r.acc[i] ? "checked" : ""}><label for="rca-${esc(t.id)}-${i}">${esc(a)}</label></li>`).join("")}</ul>`) : ""}
     ${tkRemarques(t)}
@@ -2142,7 +2188,7 @@ async function rcSave(id) {
 const rcTouch = id => { rcS(id).at = new Date().toISOString(); save(); };
 document.addEventListener("click", e => {
   if (!e.target.closest("#tk")) return;
-  const f = e.target.closest("[data-rcf]"); if (f) { RC_F = RC_F === f.dataset.rcf ? null : f.dataset.rcf; rTk(); return; }
+  const f = e.target.closest("[data-rcf]"); if (f) { RC_F = f.dataset.rcf === "" || RC_F === f.dataset.rcf ? null : f.dataset.rcf; rTk(); return; }
   const g = e.target.closest("[data-rcg]"); if (g) { RC_G = g.dataset.rcg; rRc(); return; }
   const x = e.target.closest("[data-rctest]"); if (x) { const [id, i, k] = x.dataset.rctest.split("|"); tkS(id).tests[i] = k; rcTouch(id); rRc(); return; }
   const sv = e.target.closest("[data-rcsave]"); if (sv) rcSave(sv.dataset.rcsave);
