@@ -390,6 +390,7 @@
   @media (max-width: 48em) { .rc-new { flex-direction:column; align-items:stretch; } }
   .rc-dec .tk-res { display:inline-flex; } 
   .rc-dec .tk-res .on.rk-cours { background:#0063cb; color:#fff; }
+  .sig-form { max-width:44rem; } .sig-liste { max-width:56rem; } .exp-liste { display:grid; gap:1rem; max-width:48rem; } .exp-liste .fr-hint-text { margin-top:.25rem; }
   .rc-outils { display:flex; flex-wrap:wrap; gap:.35rem .6rem; align-items:center; margin-top:.35rem; }
   .rc-aide { font-size:var(--fs-sm); } .rc-aide summary { cursor:pointer; display:inline-block; background:#eeeeee; border-radius:1rem; padding:.05rem .6rem; list-style:none; }
   .rc-aide summary::after { content:" ⓘ"; color:#000091; } .rc-aide[open] { flex-basis:100%; } .rc-aide[open] summary { background:#e3e3fd; color:#000091; }
@@ -502,6 +503,7 @@
         <div class="fr-segmented__element"><input value="domifa" type="radio" id="sp-domifa" name="space" checked><label class="fr-icon-building-line fr-label" for="sp-domifa">DomiFa · structures</label></div>
         <div class="fr-segmented__element"><input value="mon" type="radio" id="sp-mon" name="space"><label class="fr-icon-user-line fr-label" for="sp-mon">Mon DomiFa · domiciliés</label></div>
       </div></fieldset>
+      <button type="button" class="fr-btn fr-btn--tertiary-no-outline fr-btn--sm fr-icon-account-line fr-btn--icon-left" id="qui-btn" data-qui title="Votre nom, joint à vos notes et signalements">Indiquer mon nom</button>
     </div></div>
   </div></div></div>
   <div class="fr-header__menu"><div class="fr-container">
@@ -624,6 +626,16 @@
 </section>
 
 <!-- ================= LIVRAISONS ================= -->
+<section class="view" id="v-signaler">
+  <h1>Signaler un bug</h1>
+  <p class="fr-text--lead">Un problème d'accessibilité vu pendant la recette, qui n'est dans aucun ticket. Il s'ajoute à la liste ci-dessous, sans modifier l'audit ni les taux.</p>
+  <div id="sig"></div>
+</section>
+<section class="view" id="v-exporter">
+  <h1>Exporter</h1>
+  <p class="fr-text--lead">Les fichiers à télécharger, pour l'espace affiché.</p>
+  <div id="exp"></div>
+</section>
 <section class="view" id="v-modifs">
   <h1>Dernières modifications</h1>
   <p class="fr-text--lead">Ce qui a changé dans le suivi : statuts des remarques, recette des tickets, notes et bugs signalés.</p>
@@ -1047,6 +1059,8 @@ async function init() {
   }
   route();
   window.__RGAA_PRET?.();
+  quiMaj(); let vu = false; try { vu = !!sessionStorage.getItem("rgaa-qui-vu"); } catch (e) {}
+  if (!NOM && !vu) setTimeout(quiOuvrir, 700);
 }
 const st = it => (S.items[it.id] || {});
 const status = it => st(it).s || (it.src === "U" && it.advisory ? "a-qualifier" : "a-faire");
@@ -1072,7 +1086,7 @@ function auditRate(src) {
 
 /* ---------- navigation : trois vues (PO, auditrice, dév), chacune avec son menu ---------- */
 const ROLES = {
-  po: { label: "Suivi", home: "suivi", nav: [["suivi", "Critères"], ["recette", "Tickets"], ["livraisons", "Suivi des livraisons"], ["modifs", "Dernières modifications"]] },
+  po: { label: "Suivi", home: "suivi", nav: [["suivi", "Critères"], ["recette", "Tickets"], ["livraisons", "Suivi des livraisons"], ["modifs", "Dernières modifications"], ["signaler", "Signaler un bug"], ["exporter", "Exporter"]] },
 };
 let ROLE = (() => { try { const r = localStorage.getItem("rgaa-role"); return ROLES[r] ? r : "po"; } catch (e) { return "po"; } })();
 function setRole(r) {
@@ -1095,12 +1109,12 @@ function route() {
   if (v === "tickets") v = "recette";
   const navKey = { synthese: "pilotage", plan: "chantiers", criteres: "matrice", reglages: "pilotage" }[v] || v;
   const g = ALIAS[v] || v;
-  const GROUPS = { suivi: ["suivi"], pilotage: ["pilotage"], reglages: ["plan"], couverture: ["couverture"], matrice: ["matrice"], livraisons: ["livraisons"], modifs: ["modifs"], tickets: ["tickets"],
+  const GROUPS = { suivi: ["suivi"], pilotage: ["pilotage"], reglages: ["plan"], couverture: ["couverture"], matrice: ["matrice"], livraisons: ["livraisons"], modifs: ["modifs"], signaler: ["signaler"], exporter: ["exporter"], tickets: ["tickets"],
     remarques: ["remarques"], chantiers: ["chantiers"], grille: ["grille"], corriger: ["corriger"] };
   const grp = GROUPS[g] || GROUPS[ROLES[ROLE].home];
   $$("#nav a").forEach(a => { a.setAttribute("href", "#" + SPACE + "/" + a.dataset.v); a.dataset.v === navKey ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
   $$(".view").forEach(s => s.classList.toggle("on", grp.includes(s.id.slice(2))));
-  const R = { suivi: rSuivi, pilotage: rPilot, synthese: rSyn, plan: rPlan, couverture: rCov, matrice: rMx, livraisons: rLiv, modifs: rModifs, remarques: rIt, tickets: rTickets, chantiers: rCh, grille: rGrille, corriger: rDev };
+  const R = { suivi: rSuivi, pilotage: rPilot, synthese: rSyn, plan: rPlan, couverture: rCov, matrice: rMx, livraisons: rLiv, modifs: rModifs, signaler: rSignaler, exporter: rExporter, remarques: rIt, tickets: rTickets, chantiers: rCh, grille: rGrille, corriger: rDev };
   grp.forEach(k => R[k]());
   const h = $("#v-" + grp[0] + " h1"); if (h && document.activeElement?.closest?.("#nav, #role-switch")) { h.setAttribute("tabindex", "-1"); h.focus(); }
 }
@@ -1835,7 +1849,7 @@ const fauxNote = list => list.some(([r]) => /:[a-zA-Z]/.test(r)) ? `<p class="sc
 const scrCols = (list, fmt) => { const a = list.filter(x => x[1]), n = list.filter(x => !x[1]);
   return `<div class="scr-cols">${[[a, "Écrans audités", "fr-icon-eye-line"], [n, "Pages non mentionnées dans l'audit, trouvées par ultra11y", "fr-icon-eye-off-line"]].filter(x => x[0].length).map(([l, h, i]) => `<div><p class="scr-h"><span class="${i} fr-icon--sm" aria-hidden="true"></span> ${h} (${l.length})</p><ul>${l.map(fmt).join("")}</ul></div>`).join("")}</div>`; };
 const vueBar = (t, exports) => `<div class="tk-vbar">
-  <details class="tk-more"><summary>Exporter</summary><div class="tk-more-in">
+  <details class="tk-more"><summary>Copier</summary><div class="tk-more-in">
     ${t ? `<button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-clipboard-line fr-btn--icon-left" data-ntcopy="${esc(t.id)}|${TK_VUE === "po" ? "rc" : "dev"}">Copier ce ticket pour Notion</button><span class="nt-ok" aria-live="polite" id="ntok-${TK_VUE === "po" ? "rc" : "dev"}-${esc(t.id)}"></span>` : ""}
     ${exports}</div></details></div>`;
 function rTickets() {
@@ -1880,16 +1894,17 @@ function rTk() {
     groups = [...m].sort((a, b) => (a[0] === "*") - (b[0] === "*") || b[1].length - a[1].length).map(([k, ts]) => { ts = [...new Set(ts)]; return [k === "*" ? `Toutes les pages (${ts.length})` : `${scrLabel(k) || k} (${ts.length})`, ts, k]; }); }
   else groups = [...new Set(L.map(t => +t.critere.split(".")[0]))].map(th => [`${th}. ${DATA.themes[th - 1]}`, L.filter(t => +t.critere.split(".")[0] === th)]);
   const sel = all.find(t => t.id === TK_SEL);
-  const exports = `<button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-download-line fr-btn--icon-left" id="tk-md">Tous les tickets (Markdown)</button><button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-download-line fr-btn--icon-left" id="tk-csv">Tous les tickets (CSV)</button><button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-table-line fr-btn--icon-left" id="tk-notion" title="Fichier à importer dans Notion (Importer → CSV) pour créer la base de suivi">CSV base Notion</button><button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-download-line fr-btn--icon-left" id="rc-csv">Compte rendu de recette (CSV)</button>`;
-  $("#tk").innerHTML = `<div class="tk-top tk-top-etats">${filtreEtat}<button type="button" class="fr-btn fr-btn--secondary fr-icon-download-line fr-btn--icon-left" id="rc-export">Exporter (${L.length} ticket${L.length > 1 ? "s" : ""})</button><button type="button" class="fr-btn fr-btn--secondary fr-icon-error-warning-line fr-btn--icon-left" id="sig-open">Signaler un bug${sigList().length ? ` (${sigList().length} signalé${sigList().length > 1 ? "s" : ""})` : ""}</button></div>
+  const exports = "";
+  $("#tk").innerHTML = `<div class="tk-top tk-top-etats">${filtreEtat}</div>
     <div class="tk-top"><div class="tk-sels">${selects}</div></div>
     <div class="tk-layout">
       <nav class="tk-list" aria-label="Liste des tickets">${groups.map(([g, ts, r]) => `<h2 class="fr-h6 fr-mt-2w fr-mb-1w">${esc(g)}${r && r !== "*" ? " " + scrLink(r) : ""}</h2><ul class="fr-raw-list">${ts.map(item).join("")}</ul>`).join("") || '<p>Aucun ticket pour ce filtre.</p>'}</nav>
       <div class="tk-detail" id="tk-detail" tabindex="-1">${vueBar(sel, exports)}${sel ? rcDetail(sel) : `<p class="fr-p-3w muted">Aucun ticket pour ce filtre.</p>`}</div>
     </div>`;
-  $("#tk-notion").onclick = () => notionCsv(all);
-  $("#tk-md").onclick = () => dl(`tickets-rgaa-${SPACE}-${DATA.built}.md`, all.map(tkMd).join("\n\n---\n\n"), "text/markdown");
-  $("#rc-export").onclick = () => {
+}
+const EXP = {
+  md: all => dl(`tickets-rgaa-${SPACE}-${DATA.built}.md`, all.map(tkMd).join("\n\n---\n\n"), "text/markdown"),
+  recette: (L, RC_F) => {
     const H = ["Ticket", "Critère RGAA", "Titre", "État", "Site de recette", "N°", "Écran à vérifier", "Ce qu'il faut faire", "Outil", "Résultat attendu", "Résultat", "Critères d'acceptation", "Notes de recette"];
     const RES = { ok: "OK", ko: "KO" };
     const rows = L.flatMap(t => {
@@ -1899,18 +1914,16 @@ function rTk() {
       return lignes.map(l => [...debut, ...l, t.acceptation.join("\n"), notes]);
     });
     dl(`recette-rgaa-${SPACE}-${RC_F || "tous"}-${new Date().toISOString().slice(0, 10)}.csv`, "\ufeff" + [H, ...rows].map(r => r.map(csvCell).join(";")).join("\n"), "text/csv");
-  };
-  $("#tk-csv").onclick = () => { const H = ["ID", "Espace", "Critère", "Titre", "Verdict", "Origine", "Priorité", "Charge", "Résumé", "À faire", "Tests", "Critères d'acceptation", "Constats code", "Remarques d'audit"];
+  },
+  tickets: all => { const H = ["ID", "Espace", "Critère", "Titre", "Verdict", "Origine", "Priorité", "Charge", "Résumé", "À faire", "Tests", "Critères d'acceptation", "Constats code", "Remarques d'audit"];
     const rows = all.map(t => [t.id, SP[t.espace].label, t.critere, t.titre, TK_V[t.verdict].l, TK_ORIG[tkOrig(t)]?.[0] || "", t.priorite, t.effort, t.resume, t.actions.join("\n"), t.tests.map(x => `[${x.ref}] ${routesTxt(x.ecran)} — ${x.comment} (${x.outil}) → ${x.attendu}`).join("\n"), t.acceptation.join("\n"), t.constatsCode.map(c => `${c.route} (${c.audite ? "audité" : "non audité"}) ${c.fichier}:${c.ligne} — ${c.constat}`).join("\n"), t.constatsAudit.join(", ")]);
-    dl(`tickets-rgaa-${SPACE}-${DATA.built}.csv`, "\ufeff" + [H, ...rows].map(r => r.map(csvCell).join(";")).join("\n"), "text/csv"); };
-
-  $("#rc-csv").onclick = () => { const H = ["Critère", "Ticket", "Verdict initial", "Origine", "Priorité", "État de recette", "Date", "Dernier commentaire", "Vérifications OK", "Vérifications KO", "Critères d'acceptation cochés", "Détail des vérifications"];
+    dl(`tickets-rgaa-${SPACE}-${DATA.built}.csv`, "\ufeff" + [H, ...rows].map(r => r.map(csvCell).join(";")).join("\n"), "text/csv"); },
+  bilan: all => { const H = ["Critère", "Ticket", "Verdict initial", "Origine", "Priorité", "État de recette", "Date", "Dernier commentaire", "Vérifications OK", "Vérifications KO", "Critères d'acceptation cochés", "Détail des vérifications"];
     const rows = all.map(t => { const r = rcS(t.id), ts = tkS(t.id).tests; return [t.critere, t.titre, TK_V[t.verdict].l, TK_ORIG[tkOrig(t)]?.[0] || "", t.priorite, RC_ST[rcSt(t)][0], r.at ? r.at.slice(0, 10) : "", (RC_LOG.filter(e => e.id === t.id).at(-1) || {}).note || "",
       Object.values(ts).filter(x => x === "ok").length + "/" + t.tests.length, Object.values(ts).filter(x => x === "ko").length, Object.values(r.acc).filter(Boolean).length + "/" + t.acceptation.length,
       t.tests.map((x, i) => `[${({ ok: "OK", ko: "KO" })[ts[i]] || "à faire"}] ${routesTxt(x.ecran)} : ${x.comment} → ${x.attendu}`).join("\n")]; });
-    dl(`recette-rgaa-${SPACE}-${new Date().toISOString().slice(0, 10)}.csv`, "\ufeff" + [H, ...rows].map(r => r.map(csvCell).join(";")).join("\n"), "text/csv"); };
-
-}
+    dl(`recette-rgaa-${SPACE}-${new Date().toISOString().slice(0, 10)}.csv`, "\ufeff" + [H, ...rows].map(r => r.map(csvCell).join(";")).join("\n"), "text/csv"); },
+};
 const rRc = () => rTk();
 const TK_CONTRE = { supported: ["Confirmé", "ok"], partial: ["Confirmé avec réserve", "warn"], refuted: ["Contredit", "ko"], unsupported: ["Non tranché", "warn"] };
 function tkValid(t) {
@@ -2220,7 +2233,7 @@ function rcDecision(t, lecture = false) {
   if (lecture && !log.length) return "";
   const bilan = e => { const v = Object.values(e.tests || {}); const ko = v.filter(x => x === "ok").length, k2 = v.filter(x => x === "ko").length; return `${ko} OK${k2 ? `, ${k2} KO` : ""} sur ${t.tests.length}`; };
   return `<section class="rc-dec" aria-labelledby="rcd-${esc(t.id)}"><h4 id="rcd-${esc(t.id)}"><span class="fr-icon-chat-3-line" aria-hidden="true"></span>Notes de recette${log.length ? ` (${log.length})` : ""}</h4>
-      ${log.length ? `<ol class="rc-notes">${log.map(e => { const k = e.s ?? rcStOf(t, e.tests || {}); return `<li class="rc-note ${RC_ST[k][1]}"><p class="rc-nh"><span class="rc-nd">${new Date(e.at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</span><span class="rc-nt">${RC_ST[k][0]} · ${bilan(e)}</span></p><p class="rc-nb">${esc(e.note).replace(/\n/g, "<br>")}</p></li>`; }).join("")}</ol>` : `<p class="rc-meta fr-mb-1w">Pas encore de note.</p>`}
+      ${log.length ? `<ol class="rc-notes">${log.map(e => { const k = e.s ?? rcStOf(t, e.tests || {}); return `<li class="rc-note ${RC_ST[k][1]}"><p class="rc-nh"><span class="rc-nd">${new Date(e.at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}${e.who ? " · " + esc(e.who) : ""}</span><span class="rc-nt">${RC_ST[k][0]} · ${bilan(e)}</span></p><p class="rc-nb">${esc(e.note).replace(/\n/g, "<br>")}</p></li>`; }).join("")}</ol>` : `<p class="rc-meta fr-mb-1w">Pas encore de note.</p>`}
       ${lecture ? "" : `<div class="rc-new"><label class="fr-sr-only" for="rcn-${esc(t.id)}">Nouvelle note de recette</label>
       <textarea class="fr-input" rows="2" id="rcn-${esc(t.id)}" data-rcnote="${esc(t.id)}" placeholder="Ajouter une note : ce qui a été testé, ce qui reste, version testée… (Ctrl+Entrée pour ajouter)">${esc(r.draft || "")}</textarea>
       <button class="fr-btn fr-btn--sm fr-icon-add-line fr-btn--icon-left" data-rcsave="${esc(t.id)}">Ajouter la note</button></div>`}
@@ -2229,7 +2242,7 @@ function rcDecision(t, lecture = false) {
 async function rcSave(id) {
   const t = (DATA.tickets || []).find(x => x.id === id), r = rcS(id), ta = $(`#rcn-${CSS.escape(id)}`), note = (ta?.value || "").trim();
   if (!note) { ta?.focus(); return; }
-  const e = { id, s: rcStOf(t, tkS(id).tests), note, tests: { ...tkS(id).tests }, acc: { ...r.acc } };
+  const e = { id, s: rcStOf(t, tkS(id).tests), who: NOM, note, tests: { ...tkS(id).tests }, acc: { ...r.acc } };
   let saved = { ...e, at: new Date().toISOString() };
   if (SERVER) { try { const res = await fetch("/api/recette", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(e) }); if (!res.ok) throw 0; saved = await res.json(); } catch (x) { setSync("Commentaire non enregistré : serveur injoignable", false); return; } }
   else (S.rcLog ??= []).push(saved);
@@ -2237,38 +2250,59 @@ async function rcSave(id) {
 }
 /* ---------- signalements : un bug repéré en recette qui n'est dans aucun ticket. Hors audit : ne change aucun taux. ---------- */
 const sigList = () => SIG.filter(e => e.sp === SPACE).sort((a, b) => b.at.localeCompare(a.at));
-function sigOpen(fait) {
-  const L = sigList(); let nom = ""; try { nom = localStorage.getItem("rgaa-sig-nom") || ""; } catch (e) {}
-  const ou = SERVER || GRIST_DIRECT ? "Il est enregistré pour toute l'équipe." : "Il est gardé dans ce navigateur seulement : exportez la liste pour la transmettre.";
-  $("#dlg-t").textContent = `Signaler un bug sur ${SP[SPACE].label}`;
-  $("#dlg-b").innerHTML = `${fait ? `<div class="fr-alert fr-alert--success fr-alert--sm fr-mb-2w" role="status" tabindex="-1" id="sig-ok"><p>Bug signalé. ${ou}</p></div>` : ""}
-    <p class="fr-text--sm">Pour un problème d'accessibilité constaté pendant la recette et qui ne figure dans aucun ticket. Un signalement s'ajoute à la liste ci-dessous : il ne modifie ni l'audit Ara ni les taux.</p>
-    <form id="sig-form">
-      <div class="fr-input-group"><label class="fr-label" for="sig-titre">Le problème, en une phrase</label><input class="fr-input" id="sig-titre" required maxlength="200"></div>
-      <div class="fr-input-group"><label class="fr-label" for="sig-page">Page concernée <span class="fr-hint-text">Son nom ou son adresse</span></label><input class="fr-input" id="sig-page" required maxlength="300"></div>
-      <div class="fr-input-group"><label class="fr-label" for="sig-desc">Ce que vous constatez <span class="fr-hint-text">Comment le reproduire, avec quel outil (clavier, lecteur d'écran, zoom…), ce qui était attendu</span></label><textarea class="fr-input" id="sig-desc" rows="4" required maxlength="5000"></textarea></div>
-      <div class="fr-select-group"><label class="fr-label" for="sig-crit">Critère RGAA <span class="fr-hint-text">Facultatif</span></label><select class="fr-select" id="sig-crit"><option value="">Je ne sais pas</option>${DATA.criteria.map(c => `<option value="${esc(c.id)}">${esc(c.id)} · ${esc(c.title.slice(0, 90))}</option>`).join("")}</select></div>
-      <div class="fr-input-group"><label class="fr-label" for="sig-who">Votre nom <span class="fr-hint-text">Facultatif</span></label><input class="fr-input" id="sig-who" maxlength="80" autocomplete="name" value="${esc(nom)}"></div>
-      <button class="fr-btn fr-icon-add-line fr-btn--icon-left" type="submit">Signaler</button>
+const sigCsv = () => dl(`bugs-signales-${SPACE}-${new Date().toISOString().slice(0, 10)}.csv`, "\ufeff" + [["Date", "Espace", "Page", "Problème", "Signalé par"], ...sigList().map(e => [new Date(e.at).toLocaleString("fr-FR"), SP[e.sp].label, e.page, e.desc || e.titre, e.who])].map(r => r.map(csvCell).join(";")).join("\n"), "text/csv");
+function rSignaler(fait) {
+  const L = sigList(), ou = SERVER || GRIST_DIRECT ? "Il est visible par toute l'équipe." : "Il est gardé dans ce navigateur seulement : exportez la liste pour la transmettre.";
+  $("#sig").innerHTML = `${fait === true ? `<div class="fr-alert fr-alert--success fr-alert--sm fr-mb-3w" role="status" tabindex="-1" id="sig-ok"><p>Bug signalé. ${ou}</p></div>` : ""}
+    <form id="sig-form" class="sig-form">
+      <div class="fr-input-group"><label class="fr-label" for="sig-page">Sur quelle page ? <span class="fr-hint-text">Son nom ou son adresse</span></label><input class="fr-input" id="sig-page" required maxlength="300"></div>
+      <div class="fr-input-group"><label class="fr-label" for="sig-desc">Quel est le problème ? <span class="fr-hint-text">Ce que vous constatez, et avec quel outil (clavier, lecteur d'écran, zoom…)</span></label><textarea class="fr-input" id="sig-desc" rows="5" required maxlength="5000"></textarea></div>
+      <button class="fr-btn fr-icon-send-plane-line fr-btn--icon-left" type="submit">Signaler</button>
+      <p class="fr-hint-text fr-mt-2w fr-mb-0">${NOM ? `Signalé sous le nom « ${esc(NOM)} ».` : "Signalé sans nom."} <button type="button" class="fr-link fr-text--xs" data-qui>${NOM ? "Changer de nom" : "Indiquer mon nom"}</button></p>
     </form>
-    <h3 class="fr-h6 fr-mt-4w fr-mb-1w">Bugs signalés sur ${SP[SPACE].label} (${L.length})</h3>
-    ${L.length ? `<p><button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-download-line fr-btn--icon-left" id="sig-csv">Exporter les signalements (CSV)</button></p>
-    <ol class="rc-notes">${L.map(e => `<li class="rc-note"><p class="rc-nh"><span class="rc-nd">${new Date(e.at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}${e.who ? " · " + esc(e.who) : ""}</span><span class="rc-nt">${esc(e.page)}${e.crit ? " · critère " + esc(e.crit) : ""}</span></p><p class="rc-nb"><b>${esc(e.titre)}</b><br>${esc(e.desc).replace(/\n/g, "<br>")}</p></li>`).join("")}</ol>` : `<p class="rc-meta">Aucun pour l'instant.</p>`}`;
+    <h2 class="fr-h5 fr-mt-5w fr-mb-1w">Bugs signalés sur ${SP[SPACE].label} (${L.length})</h2>
+    ${L.length ? `<ol class="rc-notes sig-liste">${L.map(e => `<li class="rc-note"><p class="rc-nh"><span class="rc-nd">${new Date(e.at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}${e.who ? " · " + esc(e.who) : ""}</span><span class="rc-nt">${esc(e.page)}${e.crit ? " · critère " + esc(e.crit) : ""}</span></p><p class="rc-nb">${esc(e.desc || e.titre).replace(/\n/g, "<br>")}</p></li>`).join("")}</ol>` : `<p class="muted">Aucun pour l'instant.</p>`}`;
   $("#sig-form").onsubmit = ev => { ev.preventDefault(); sigSave(); };
-  const csv = $("#sig-csv"); if (csv) csv.onclick = () => dl(`bugs-signales-${SPACE}-${new Date().toISOString().slice(0, 10)}.csv`, "\ufeff" + [["Date", "Espace", "Problème", "Page", "Critère RGAA", "Constat", "Signalé par"], ...L.map(e => [new Date(e.at).toLocaleString("fr-FR"), SP[e.sp].label, e.titre, e.page, e.crit, e.desc, e.who])].map(r => r.map(csvCell).join(";")).join("\n"), "text/csv");
-  if (!$("#dlg").open) $("#dlg").showModal();
-  (fait ? $("#sig-ok") : $("#sig-titre")).focus();
+  if (fait === true) $("#sig-ok").focus();
 }
 async function sigSave() {
-  const v = id => $(id).value.trim(), e = { sp: SPACE, titre: v("#sig-titre"), page: v("#sig-page"), crit: $("#sig-crit").value, desc: v("#sig-desc"), who: v("#sig-who") };
-  if (!e.titre || !e.page || !e.desc) return;
-  try { localStorage.setItem("rgaa-sig-nom", e.who); } catch (x) {}
+  const page = $("#sig-page").value.trim(), desc = $("#sig-desc").value.trim();
+  if (!page || !desc) return;
+  const e = { sp: SPACE, titre: desc.split("\n")[0].slice(0, 200), page, crit: "", desc, who: NOM };
   let saved = { ...e, at: new Date().toISOString() };
   if (SERVER) { try { const res = await fetch("/api/signalement", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(e) }); if (!res.ok) throw 0; saved = await res.json(); } catch (x) { setSync("Signalement non enregistré : serveur injoignable", false); return; } }
   else (S.sigLog ??= []).push(saved);
-  SIG.push(saved); save(); rTk(); sigOpen(true);
+  SIG.push(saved); save(); rSignaler(true);
 }
-document.addEventListener("click", e => { if (e.target.closest("#sig-open")) sigOpen(); });
+/* ---------- page « Exporter » ---------- */
+function rExporter() {
+  const all = tkList(), aR = all.filter(t => RC_GROUPES.arecetter[1].includes(tkEtat(t))), nS = sigList().length;
+  const X = [
+    ["recette", `Tickets à recetter (${aR.length})`, "Une ligne par vérification à faire : écran, geste, outil, résultat attendu. CSV.", aR.length],
+    ["tous", `Tous les tickets, avec leurs vérifications (${all.length})`, "Même fichier, pour tous les tickets et leur résultat actuel. CSV.", all.length],
+    ["bilan", "Compte rendu de recette", "Une ligne par ticket : état, dernière note, vérifications OK et KO. CSV.", all.length],
+    ["sig", `Bugs signalés (${nS})`, "Les problèmes signalés hors tickets. CSV.", nS],
+    ["tickets", "Tickets pour les développeurs", "Résumé technique, actions, constats dans le code. CSV.", all.length],
+    ["md", "Tickets pour les développeurs, en texte", "Le même contenu, en Markdown.", all.length],
+    ["notion", "Base Notion", "Fichier à importer dans Notion (Importer, CSV).", all.length]];
+  $("#exp").innerHTML = `<ul class="fr-raw-list exp-liste">${X.map(([k, l, d, n]) => `<li><button type="button" class="fr-btn fr-btn--secondary fr-icon-download-line fr-btn--icon-left" data-exp="${k}"${n ? "" : " disabled"}>${esc(l)}</button><span class="fr-hint-text">${esc(d)}</span></li>`).join("")}</ul>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-exp]"); if (!b) return; const all = tkList(), k = b.dataset.exp;
+  if (k === "recette") EXP.recette(all.filter(t => RC_GROUPES.arecetter[1].includes(tkEtat(t))), "a-recetter"); else if (k === "tous") EXP.recette(all, "tous");
+  else if (k === "bilan") EXP.bilan(all); else if (k === "sig") sigCsv(); else if (k === "tickets") EXP.tickets(all); else if (k === "md") EXP.md(all); else if (k === "notion") notionCsv(all); });
+/* ---------- qui êtes-vous ? le nom est demandé une fois, puis joint aux notes de recette et aux signalements ---------- */
+let NOM = ""; try { NOM = (localStorage.getItem("rgaa-nom") || localStorage.getItem("rgaa-sig-nom") || "").slice(0, 80); } catch (e) {}
+const quiMaj = () => { const b = $("#qui-btn"); if (b) b.textContent = NOM || "Indiquer mon nom"; };
+function quiOuvrir() {
+  $("#dlg-t").textContent = "Qui êtes-vous ?";
+  $("#dlg-b").innerHTML = `<form id="qui-form"><div class="fr-input-group"><label class="fr-label" for="qui-nom">Votre prénom et votre nom <span class="fr-hint-text">Il est joint à vos notes de recette et à vos signalements, visibles par l'équipe. Il est gardé dans ce navigateur.</span></label><input class="fr-input" id="qui-nom" maxlength="80" autocomplete="name" value="${esc(NOM)}"></div>
+    <ul class="fr-btns-group fr-btns-group--inline-sm"><li><button class="fr-btn" type="submit">Continuer</button></li><li><button class="fr-btn fr-btn--tertiary" type="button" id="qui-sans">Continuer sans nom</button></li></ul></form>`;
+  const fin = nom => { NOM = nom; try { localStorage.setItem("rgaa-nom", NOM); sessionStorage.setItem("rgaa-qui-vu", "1"); } catch (e) {} quiMaj(); $("#dlg").close(); if ($("#v-signaler.on")) rSignaler(); };
+  $("#qui-form").onsubmit = ev => { ev.preventDefault(); fin($("#qui-nom").value.trim().slice(0, 80)); };
+  $("#qui-sans").onclick = () => fin("");
+  if (!$("#dlg").open) $("#dlg").showModal(); $("#qui-nom").focus();
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-qui]")) quiOuvrir(); });
 const rcTouch = id => { rcS(id).at = new Date().toISOString(); save(); };
 document.addEventListener("click", e => {
   if (!e.target.closest("#tk")) return;

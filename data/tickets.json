@@ -6272,7 +6272,7 @@
    "date": "2026-11-06",
    "ref": "v2.290.3",
    "titre": "Attribut size=\"LG\" sur les deux <dsfr-modal> du shell, à passer en property binding",
-   "verdict": "recommandation",
+   "verdict": "rien",
    "priorite": "basse",
    "effort": "0,1 j",
    "audits": {
@@ -6341,7 +6341,7 @@
     "outil": "Conforme sur le fond ; seconde passe : 1 recommandation (size sur dsfr-modal)",
     "controle": true,
     "contre": "partial",
-    "note": "Seconde passe : verdict passé de rien à recommandation (size=\"LG\" sur les modales), non relevé par l'audit Ara ni par ultra11y."
+    "note": "Seconde passe : verdict passé de rien à recommandation (size=\"LG\" sur les modales), non relevé par l'audit Ara ni par ultra11y. Écarté par l'équipe le 04/12/2026 : l'attribut règle la taille d'une fenêtre, sans effet sur l'accessibilité."
    },
    "probleme": {
     "bref": "Repéré à la lecture du code : un attribut de présentation, `size`, figure dans le code de deux fenêtres présentes sur toutes les pages, sans effet visible.",
