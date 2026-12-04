@@ -390,7 +390,7 @@
   @media (max-width: 48em) { .rc-new { flex-direction:column; align-items:stretch; } }
   .rc-dec .tk-res { display:inline-flex; } 
   .rc-dec .tk-res .on.rk-cours { background:#0063cb; color:#fff; }
-  .rc-outils { display:flex; flex-wrap:wrap; gap:.35rem; align-items:flex-start; margin-top:.35rem; }
+  .rc-outils { display:flex; flex-wrap:wrap; gap:.35rem .6rem; align-items:center; margin-top:.35rem; }
   .rc-aide { font-size:var(--fs-sm); } .rc-aide summary { cursor:pointer; display:inline-block; background:#eeeeee; border-radius:1rem; padding:.05rem .6rem; list-style:none; }
   .rc-aide summary::after { content:" ⓘ"; color:#000091; } .rc-aide[open] { flex-basis:100%; } .rc-aide[open] summary { background:#e3e3fd; color:#000091; }
   .rc-aide p { margin:.35rem 0 0; padding:.5rem .7rem; background:#f5f5fe; border-left:3px solid #000091; border-radius:.2rem; }
@@ -1123,7 +1123,7 @@ function rBoard() {
   const RANG = { ko: 0, dev: 1, afaire: 2, pret: 3, cours: 4 };
   const tri = (a, b) => (RANG[tkEtat(a)] - RANG[tkEtat(b)]) || ((PRIO[a.priorite] ?? 3) - (PRIO[b.priorite] ?? 3)) || cmpCrit(a.critere, b.critere);
   const devL = all.filter(t => ["ko", "dev", "afaire"].includes(tkEtat(t))).sort(tri), poL = all.filter(t => ["pret", "cours"].includes(tkEtat(t))).sort(tri);
-  const li = (t, vue) => `<li><a href="#${SPACE}/${vue}/${esc(t.id)}"><b>${esc(t.critere)}</b> ${esc(t.titre)}</a><br>${etatPill(t)} <span class="small muted">${t.priorite ? "priorité " + esc(t.priorite) : ""}${t.effort ? " · " + esc(t.effort) : ""}</span></li>`;
+  const li = (t, vue) => `<li><a href="#${SPACE}/${vue}/${esc(t.id)}"><b>${esc(t.critere)}</b> ${esc(t.titre)}</a><br>${etatPill(t)}</li>`;
   const col = (titre, sous, list, vue, vide) => `<div class="fr-col-12 fr-col-md-6"><div class="bd-card"><h3 class="fr-h6 fr-mb-1v">${titre}</h3><p class="small muted fr-mb-2w">${sous}</p>
     ${list.length ? `<ol class="bd-list">${list.slice(0, 8).map(t => li(t, vue)).join("")}</ol>${list.length > 8 ? `<p class="small fr-mb-0">… et ${list.length - 8} autres</p>` : ""}` : `<p class="small fr-mb-0">${vide}</p>`}</div></div>`;
   $("#syn-board").innerHTML = `<div class="bd-tiles" role="group" aria-label="Ouvrir les tickets par avancement">${tiles}</div>
@@ -1865,7 +1865,6 @@ function rTk() {
   const VB = { "a-corriger": "fr-badge--error", "a-verifier": "fr-badge--warning", recommandation: "fr-badge--info", rien: "fr-badge--success" };
   const item = t => `<li class="fr-mb-1w"><div class="fr-card fr-card--sm fr-enlarge-link fr-card--no-icon tk-card${t.id === TK_SEL ? " tk-card--sel" : ""}"><div class="fr-card__body"><div class="fr-card__content">
       <h3 class="fr-card__title"><a href="#${SPACE}/recette/${encodeURIComponent(t.id)}" data-tk="${esc(t.id)}"${t.id === TK_SEL ? ' aria-current="true"' : ""}>${esc(t.critere)} · ${esc(t.titre)}</a></h3>
-      <p class="fr-card__detail">${esc(t.priorite ? "Priorité " + t.priorite : "")}${t.effort ? " · " + esc(t.effort) : ""}</p>
       <div class="fr-card__start"><ul class="fr-badges-group"><li><p class="fr-badge fr-badge--sm fr-badge--no-icon ${tkV(t).b}">${tkV(t).l}</p></li><li>${etatBadge(tkEtat(t))}</li></ul></div>
     </div></div></div></li>`;
   const itemOld = t => { const v = TK_V[t.verdict], k = tkEtat(t) === "afaire" ? "" : tkEtat(t), st = ETATS[k], p = tkProg(t), nNotes = RC_LOG.filter(e => e.id === t.id).length;
@@ -1944,7 +1943,7 @@ function agentMd(t) {
 }
 // en-tête identique en vue Dév et en vue PO
 const tkHeader = t => { const v = tkV(t); return `<header class="tk-head ${v.c}">
-      <div class="tk-ht"><p class="tk-pill"><span class="${v.ico}" aria-hidden="true"></span> ${v.l}${t.priorite ? ` · priorité ${esc(t.priorite)}` : ""}${t.effort ? ` · ${esc(t.effort)}` : ""}</p>
+      <div class="tk-ht"><p class="tk-pill"><span class="${v.ico}" aria-hidden="true"></span> ${v.l}</p>
         ${origTag(t)}<h3>${esc(t.titre)}</h3><p class="small fr-mb-0">RGAA ${esc(t.critere)} — ${esc(CRIT[t.critere]?.title || "")}</p></div>
     </header>`; };
 function tkDetail(t, embed = false) {
@@ -2080,7 +2079,11 @@ const OUTILS = [
   [/visuel|navigateur|firefox|chrome|lecture/i, "Navigateur", "Ouvrir la page et observer à l'écran ce que décrit le test."],
 ];
 const outilsDe = txt => { const seen = new Set(), r = OUTILS.filter(([re, nom]) => re.test(txt) && !seen.has(nom) && seen.add(nom)); return r.length > 1 ? r.filter(([, nom]) => nom !== "Navigateur") : r; };
-const outilAide = txt => outilsDe(txt).map(([, nom, aide]) => `<details class="rc-aide"><summary>${esc(nom)}</summary><p>${esc(aide)}</p></details>`).join("");
+// un bouton par outil reconnu : il ouvre son mode d'emploi dans une fenêtre (« Navigateur » n'en a pas besoin)
+const outilAide = txt => outilsDe(txt).filter(([, nom]) => nom !== "Navigateur").map(o => `<button type="button" class="fr-btn fr-btn--tertiary fr-btn--sm fr-icon-question-line fr-btn--icon-left" data-outil="${OUTILS.indexOf(o)}">Mode d'emploi : ${esc(o[1])}</button>`).join("");
+document.addEventListener("click", e => { const b = e.target.closest("[data-outil]"); if (!b) return; const o = OUTILS[+b.dataset.outil]; if (!o) return;
+  $("#dlg-t").textContent = o[1]; $("#dlg-b").innerHTML = `<p>${esc(o[2])}</p><button type="button" class="fr-btn fr-btn--secondary" id="outil-ok">Fermer</button>`; $("#outil-ok").onclick = () => $("#dlg").close();
+  if (!$("#dlg").open) $("#dlg").showModal(); });
 const RC_ST = { "": ["À recetter", "rc-st-todo", "fr-icon-time-line"], cours: ["En cours", "rc-st-cours", "fr-icon-refresh-line"], ok: ["Validé", "rc-st-ok", "fr-icon-check-line"], ko: ["Refusé", "rc-st-ko", "fr-icon-close-line"] };
 let SIG = [], MAJ = {}; // MAJ : date de dernière modification des entrées sans date propre ({ "tk:MON-3.3": iso })
 function rModifs() {
@@ -2163,7 +2166,7 @@ function testSteps(t, po) {
   return `<div class="tk-tests">${t.tests.map((x, i) => { const k = ts[i] || ""; const rs = rcRoutes(x.ecran);
     return `<div class="rc-test r-${k || "todo"} ${po ? "" : "rc-test--guide"}"><span class="rc-step">${i + 1}</span><div>
       <p class="rc-where fr-mb-1v">${rs.length === 1 && rs[0] !== "*" && scrLabel(rs[0]) ? esc(scrLabel(rs[0])) + " " : ""}${routesHtml(x.ecran)}</p>
-      <p class="fr-mb-1v">${esc(x.comment)}</p><div class="rc-outils"><span class="fr-icon-tools-line" aria-hidden="true"></span><span class="small">Outil :</span>${outilAide(x.outil) || `<span class="small">${esc(x.outil)}</span>`}</div><p class="rc-att">Attendu : ${esc(x.attendu)}</p></div>
+      <p class="fr-mb-1v">${esc(x.comment)}</p><div class="rc-outils"><span class="fr-icon-tools-line" aria-hidden="true"></span><span class="small"><strong>Outil :</strong> ${esc(x.outil)}</span>${outilAide(x.outil)}</div><p class="rc-att">Attendu : ${esc(x.attendu)}</p></div>
       ${po ? `<div class="tk-res" role="group" aria-label="Résultat de la vérification ${i + 1}">${TK_RES.map(([kk, l]) => `<button class="${k === kk ? "on" : ""} rk-${kk || "todo"}" data-rctest="${esc(t.id)}|${i}|${kk}" aria-pressed="${k === kk}">${l}</button>`).join("")}</div>`
         : k ? `<span class="et-pill ${k === "ok" ? "et-ok" : "et-ko"}">PO : ${k.toUpperCase()}</span>` : ""}</div>`; }).join("")}</div>`;
 }
@@ -2599,7 +2602,7 @@ function crOpen(id) {
         ${t ? `<ul class="fr-tags-group">${x.ncs.map(c => { const b = PB[c.e] || PB.NC; return `<li><a class="fr-tag fr-tag--sm" href="#${SPACE}/recette/${encodeURIComponent(t.id)}" data-crclose title="Ouvrir le ticket ${esc(t.id)}">${esc(pn(c.p))} · ${b[1]}</a></li>`; }).join("")}</ul>`
           : `<ul class="fr-badges-group">${x.ncs.map(c => { const b = PB[c.e] || PB.NC; return `<li><p class="fr-badge fr-badge--sm fr-badge--no-icon ${b[0]}">${esc(pn(c.p))} · ${b[1]}</p></li>`; }).join("")}</ul>`}` : ""}
       ${t ? `<h3 class="fr-h6 fr-mt-2w fr-mb-1w">Ticket ${esc(t.id)} ${etatPill(t)}</h3><p>${esc(t.resume || t.titre || "")}</p>
-        <p class="fr-text--sm">Priorité ${esc(t.priorite || "—")} · charge ${esc(t.effort || "—")}${nRem ? ` · ${nRem} remarque${nRem > 1 ? "s" : ""} d'audit` : ""}</p>`
+        ${nRem ? `<p class="fr-text--sm">${nRem} remarque${nRem > 1 ? "s" : ""} d'audit</p>` : ""}`
       : `<p class="fr-mb-0">${st === "c" ? "Conforme sur toutes les pages de l'échantillon : rien à faire." : st === "na" ? "Non applicable sur l'échantillon audité." : "Pas de ticket pour ce critère."}</p>${trHtml}`}
     </div>
     ${t ? `<div class="fr-modal__footer"><ul class="fr-btns-group fr-btns-group--right fr-btns-group--inline-lg">
