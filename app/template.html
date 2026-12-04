@@ -2014,7 +2014,8 @@ function rcMd(t) {
   const scr = rcScreens(t), cell = x => String(x).replace(/\|/g, "/").replace(/\n/g, " ");
   return [`# [RGAA ${t.critere}] ${t.titre}`, "",
     `**Espace** : ${SP[t.espace].label} · **Verdict** : ${TK_V[t.verdict].l}${TK_ORIG[tkOrig(t)] ? ` · **Origine** : ${TK_ORIG[tkOrig(t)][0]}` : ""}${t.priorite ? ` · **Priorité** : ${t.priorite}` : ""} · **Critère** : RGAA ${t.critere}, ${CRIT[t.critere]?.title || ""}`, "",
-    "## Ce qui posait problème", t.resume, "",
+    ...(t.araFaitFoi ? ["> **L'audit Ara fait foi.** " + t.araFaitFoi, ""] : []),
+    t.araFaitFoi ? "## Avis de l'analyse outillée" : "## Ce qui posait problème", t.resume, "",
     ...(scr.length ? ["## Où vérifier", ...scr.map(([r, a]) => `- ${rcRouteTxt(r)}${a ? "" : " — jamais audité"}${rcAcces(r) ? " — " + rcAcces(r) : ""}`), ""] : []),
     ...(t.tests.length ? ["## Vérifications", "| # | Écran | Ce qu'il faut faire | Outil | Attendu |", "|---|---|---|---|---|", ...t.tests.map((x, i) => `| ${i + 1} | ${cell(routesTxt(x.ecran))} | ${cell(x.comment)} | ${cell(x.outil)} | ${cell(x.attendu)} |`), "", ...t.tests.map((x, i) => `- [ ] Vérification ${i + 1} OK`), ""] : []),
     ...(t.acceptation.length ? ["## Critères d'acceptation", ...t.acceptation.map(a => `- [ ] ${a}`), ""] : []),
@@ -2139,7 +2140,8 @@ function rcDetail(t) {
   const sec = (ico, title, body) => `<section class="tk-sec"><h4><span class="${ico}" aria-hidden="true"></span>${title}</h4>${body}</section>`;
   return `${tkHeader(t)}
     ${etatBar(t, "po")}
-    ${sec("fr-icon-error-warning-line", "Ce qui posait problème", `<p class="fr-mb-0">${esc(t.resume)}</p>`)}
+    ${t.araFaitFoi ? `<div class="fr-callout fr-callout--orange-terre-battue fr-py-2w fr-mb-2w"><p class="fr-callout__title fr-text--md fr-mb-1v">L'audit Ara fait foi</p><p class="fr-callout__text fr-text--sm">${esc(t.araFaitFoi)}</p></div>` : ""}
+    ${sec("fr-icon-error-warning-line", t.araFaitFoi ? "Avis de l'analyse outillée" : "Ce qui posait problème", `<p class="fr-mb-0">${esc(t.resume)}</p>`)}
     ${shotsSec(t, "Avant correction : captures de l'audit")}
     ${scr.length ? sec("fr-icon-eye-line", "Où vérifier", scrCols(scr, ([rt]) => `<li>${rt === "*" ? "Toutes les pages du site" : (scrLabel(rt) ? esc(scrLabel(rt)) + " : " : "") + scrLink(rt, preprodUrl(rt) || rt)}${rcAcces(rt) ? ` <span class="muted">· ${rcAcces(rt)}</span>` : ""}</li>`) + `<p class="scr-note"><strong>Site de recette :</strong> <a href="${PREPROD[SPACE]}" target="_blank" rel="noopener" title="${PREPROD[SPACE]} - nouvelle fenêtre">${PREPROD[SPACE]}</a>. Les liens ci-dessus y mènent.</p>` + fauxNote(scr)) : ""}
     ${t.tests.length ? sec("fr-icon-test-tube-line", `Vérifications (${Object.values(ts).filter(x => x === "ok").length}/${t.tests.length})`, testSteps(t, true)) : ""}
