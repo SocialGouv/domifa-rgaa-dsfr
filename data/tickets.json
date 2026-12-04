@@ -1550,17 +1550,15 @@
    "critere": "12.6",
    "date": "2026-11-05",
    "ref": "v2.290.3",
-   "titre": "Zones atteignables par repères et liens d'évitement ; intitulé du menu FAQ à revoir",
-   "verdict": "recommandation",
-   "priorite": "basse",
-   "effort": "0,1 j",
+   "titre": "Zones atteignables par repères et liens d'évitement",
+   "verdict": "rien",
+   "priorite": "",
+   "effort": "",
    "audits": {
-    "M": "NC (intitulé du menu latéral)",
+    "M": "C (remarque M-449363 sur l'intitulé du menu FAQ reclassée en 7.1 à la demande de l'auditrice, 04/12/2026)",
     "U": "C"
    },
-   "constatsAudit": [
-    "M-449363"
-   ],
+   "constatsAudit": [],
    "constatsCode": [
     {
      "route": "mon:/*",
@@ -1568,37 +1566,36 @@
      "fichier": "packages/portail-usagers/src/app/app.component.html",
      "ligne": 3,
      "constat": "<header role=\"banner\">, <main role=\"main\" id=\"page\"> (l.133), dsfr-footer en role=\"contentinfo\" id=\"footer\", et liens d'évitement vers #page et #footer."
-    },
-    {
-     "route": "mon:/faq/generalites",
-     "audite": true,
-     "fichier": "packages/portail-usagers/src/app/modules/general/components/_static/faq/faq.component.html",
-     "ligne": 19,
-     "constat": "dsfr-sidemenu sans ariaLabel : la valeur par défaut « Menu latéral » ne dit pas ce que contient la navigation, qui n'est d'ailleurs pas latérale sur mobile."
     }
    ],
-   "resume": "En-tête, contenu principal et pied de page sont des repères ARIA et des cibles de liens d'évitement sur toutes les pages : le test 12.6.1 passe. Il n'y a ni navigation principale ni moteur de recherche. La remarque Temesis sur l'intitulé « Menu latéral » du menu de la FAQ est fondée sur le fond, mais 12.6.1 n'exige pas d'intitulé pertinent pour une navigation secondaire : c'est une recommandation.",
-   "actions": [
-    "faq.component.html l.19 : ajouter ariaLabel=\"Rubriques de la FAQ\" sur dsfr-sidemenu."
-   ],
+   "resume": "En-tête, contenu principal et pied de page sont des repères ARIA et des cibles de liens d'évitement sur toutes les pages : le test 12.6.1 passe. Il n'y a ni navigation principale ni moteur de recherche. La remarque Temesis sur l'intitulé « Menu latéral » du menu de la FAQ ne relève pas de 12.6 (navigation secondaire, hors des cinq zones du critère) : elle est reclassée en 7.1 (nom pertinent d'un composant), à la demande de l'auditrice.",
+   "actions": [],
    "tests": [
     {
      "ref": "12.6.1",
      "ecran": "/account, /faq/generalites",
      "comment": "Lister les repères au lecteur d'écran.",
      "outil": "NVDA (touche D) + Firefox",
-     "attendu": "Bannière, principal, informations de contenu ; navigation FAQ nommée « Rubriques de la FAQ »."
+     "attendu": "Bannière, principal, informations de contenu."
     }
    ],
    "acceptation": [
-    "Le menu de la FAQ est annoncé « Rubriques de la FAQ, navigation »."
+    "En-tête, contenu principal et pied de page sont annoncés comme repères sur chaque page."
    ],
-   "liens": [],
+   "liens": [
+    {
+     "critere": "7.1",
+     "ids": [
+      "M-449363"
+     ],
+     "note": "Intitulé du menu latéral de la FAQ : remarque reclassée en 7.1 à la demande de l'auditrice (04/12/2026)."
+    }
+   ],
    "validation": {
-    "outil": "Conforme, 1 recommandation",
+    "outil": "Conforme",
     "controle": true,
     "contre": "supported",
-    "note": "Remarque Temesis requalifiée en recommandation."
+    "note": "Remarque Temesis M-449363 reclassée en 7.1 à la demande de l'auditrice (04/12/2026) ; 12.6.1 validé en recette."
    },
    "probleme": {
     "bref": "Dans la FAQ, le menu des rubriques est annoncé sous un nom qui ne dit pas ce qu'il contient, ce qui gêne le repérage au lecteur d'écran.",
@@ -1606,7 +1603,8 @@
      "FAQ, menu des rubriques : son intitulé « Menu latéral » n'indique pas le contenu de cette navigation.",
      "FAQ en version mobile : ce menu n'est pas affiché sur le côté, le mot « latéral » y est donc inexact."
     ]
-   }
+   },
+   "araEnAttente": "L'auditrice a demandé le 4 décembre 2026 de rattacher la remarque sur l'intitulé du menu de la FAQ au critère 7.1 (voir MON-7.1). Le rapport Ara classe toujours 12.6 non conforme : tant qu'il n'est pas modifié, le critère reste compté non conforme ici."
   },
   {
    "id": "MON-12.7",
@@ -5232,12 +5230,12 @@
    "critere": "7.1",
    "date": "2026-11-06",
    "ref": "v2.290.3",
-   "titre": "Composants scriptés mal restitués : case « Afficher » en switch, zone du menu mobile, boutons-liens « Retour »",
+   "titre": "Composants scriptés mal restitués : case « Afficher » en switch, zone du menu mobile, boutons-liens « Retour », intitulé du menu de la FAQ",
    "verdict": "a-corriger",
    "priorite": "moyenne",
    "effort": "1 j",
    "audits": {
-    "M": "NC (8 remarques, dont 3 côté DomiFa)",
+    "M": "NC (9 remarques, dont 3 côté DomiFa et 1 reclassée depuis 12.6)",
     "U": "NC (case Afficher)"
    },
    "constatsAudit": [
@@ -5249,6 +5247,7 @@
     "M-449323",
     "M-460797",
     "M-465030",
+    "M-449363",
     "U-10",
     "U-11",
     "U-12",
@@ -5310,9 +5309,16 @@
      "fichier": "packages/portail-usagers/src/app/modules/usager-account/components/home-usager/sections/section-courriers/section-courriers.component.html",
      "ligne": 186,
      "constat": "M-449391 : « Consultez le détail des interactions » est un <a routerLink=\"/account/historique\"> qui change d'URL et de titre (historique-courriers.component.ts l.55, updateTitleAndTags) : c'est une navigation, le rôle lien est pertinent. Même analyse pour M-449581 (« Consulter l'aide en ligne » → /faq, shared/components/faq/faq.component.html l.85-91) et M-449323 (menu latéral FAQ, routes enfants /faq/<rubrique> qui posent chacune leur titre)."
+    },
+    {
+     "route": "mon:/faq/generalites",
+     "audite": true,
+     "fichier": "packages/portail-usagers/src/app/modules/general/components/_static/faq/faq.component.html",
+     "ligne": 19,
+     "constat": "M-449363 (reclassée depuis 12.6) : dsfr-sidemenu sans ariaLabel : la valeur par défaut « Menu latéral » ne dit pas ce que contient la navigation, qui n'est d'ailleurs pas latérale sur mobile. Le composant n'a pas de nom pertinent (7.1.3). Corrigé depuis par ariaLabel=\"Rubriques de la FAQ\" (commit 331152a87)."
     }
    ],
-   "resume": "Le défaut principal est sur /auth/login, emprunté par tous les domiciliés : la case « Afficher » du mot de passe est déclarée en interrupteur et son nom bascule entre « Afficher » et « Masquer », ce qui donne une restitution contradictoire. S'y ajoutent la zone vide « cliquable » du menu mobile en affichage large, et deux boutons « Retour » qui sont des liens (FAQ, historique). Trois remarques Temesis sont contestées : les « liens qui se comportent comme des boutons » (M-449391, M-449581, M-449323) sont de vraies navigations (URL et titre changent), donc des liens ; l'amélioration à faire porte sur l'annonce du changement de page, traitée en 12.8. L'aria-autocomplete de M-449598 n'est pas dans le code. Les 3 remarques de la page Contact sont côté DomiFa.",
+   "resume": "Le défaut principal est sur /auth/login, emprunté par tous les domiciliés : la case « Afficher » du mot de passe est déclarée en interrupteur et son nom bascule entre « Afficher » et « Masquer », ce qui donne une restitution contradictoire. S'y ajoutent la zone vide « cliquable » du menu mobile en affichage large, et deux boutons « Retour » qui sont des liens (FAQ, historique). Trois remarques Temesis sont contestées : les « liens qui se comportent comme des boutons » (M-449391, M-449581, M-449323) sont de vraies navigations (URL et titre changent), donc des liens ; l'amélioration à faire porte sur l'annonce du changement de page, traitée en 12.8. L'aria-autocomplete de M-449598 n'est pas dans le code. Les 3 remarques de la page Contact sont côté DomiFa. La remarque M-449363 (intitulé « Menu latéral » du menu de la FAQ) est rattachée ici à la demande de l'auditrice : elle était classée en 12.6, qui ne couvre pas les navigations secondaires.",
    "actions": [
     "usager-login.component.html l.416-426 : retirer role=\"switch\" et [attr.aria-label] ; garder la case native et son <label> « Afficher » (comportement du composant fr-password du DSFR, identique aux cases des l.227 et 314).",
     "Retirer [attr.aria-checked] des cases show-newPassword et show-newPasswordConfirm (l.231, 318) : l'état checked natif suffit.",
@@ -5321,7 +5327,8 @@
     "historique-courriers.component.html l.2-9 : même remplacement par un <a class=\"fr-btn …\" routerLink=\"/account\"> (correctif commun avec MON-12.8).",
     "usager-login.component.html l.442 : ne poser aria-controls que si le panneau est ouvert ([attr.aria-controls]=\"displayPasswordIndication ? 'pwd-infos' : null\") et renommer l'id du paragraphe d'erreur (l.500), par exemple login-error-desc.",
     "M-449598 : rejouer la page dans un profil de navigateur vierge (sans extension) ; si l'attribut apparaît, chercher le script qui l'ajoute.",
-    "Côté DomiFa (frontend, page Contact) : M-460797 (aria-label « se connecter undefined undefined » du dsfr-usermenu, inputs userName/userDetails absents) et M-465030 (sélecteur d'indicatif pays) → ticket espace DomiFa. Sur Mon DomiFa, dsfr-usermenu reçoit userName=\"\" et userDetails=\"\" (app.component.html l.97-98) : aria-label rendu « Se connecter  », sans « undefined »."
+    "Côté DomiFa (frontend, page Contact) : M-460797 (aria-label « se connecter undefined undefined » du dsfr-usermenu, inputs userName/userDetails absents) et M-465030 (sélecteur d'indicatif pays) → ticket espace DomiFa. Sur Mon DomiFa, dsfr-usermenu reçoit userName=\"\" et userDetails=\"\" (app.component.html l.97-98) : aria-label rendu « Se connecter  », sans « undefined ».",
+    "faq.component.html l.19 : ajouter ariaLabel=\"Rubriques de la FAQ\" sur dsfr-sidemenu (M-449363, reclassée depuis 12.6 ; fait dans le commit 331152a87)."
    ],
    "tests": [
     {
@@ -5365,13 +5372,21 @@
      "comment": "Inspecter #newPassword en première connexion.",
      "outil": "Firefox sans extension",
      "attendu": "Aucun aria-autocomplete."
+    },
+    {
+     "ref": "7.1.3",
+     "ecran": "/faq/generalites",
+     "comment": "Lister les repères au lecteur d'écran et atteindre le menu de la FAQ.",
+     "outil": "NVDA (touche D) + Firefox",
+     "attendu": "Le menu est annoncé « Rubriques de la FAQ, navigation », et non « Menu latéral »."
     }
    ],
    "acceptation": [
     "Plus aucun role=\"switch\" ni aria-label dynamique sur les cases « Afficher » ; plus d'aria-checked sur une case native.",
     "Aucun bouton du portail ne déclenche une navigation ; aucun hôte de composant Angular focalisable sans rôle.",
     "Aucun aria-controls ne référence un id absent du DOM.",
-    "VoiceOver macOS n'annonce plus de zone cliquable vide dans l'en-tête."
+    "VoiceOver macOS n'annonce plus de zone cliquable vide dans l'en-tête.",
+    "Le menu de la FAQ est annoncé « Rubriques de la FAQ, navigation »."
    ],
    "liens": [
     {
@@ -5395,13 +5410,20 @@
      "critere": "8.2",
      "ids": [],
      "note": "id menu-modal-23 dupliqué en session et id pwd-infos dans deux branches."
+    },
+    {
+     "critere": "12.6",
+     "ids": [
+      "M-449363"
+     ],
+     "note": "Remarque classée en 12.6 par l'audit, reclassée en 7.1 à la demande de l'auditrice (04/12/2026). 12.6 est conforme."
     }
    ],
    "validation": {
     "outil": "Non conforme (7.1.2, 7.1.3)",
     "controle": true,
     "contre": "partial",
-    "note": "Case « Afficher » confirmée (code + rendu). Zone du menu : mécanisme confirmé dans dsfr.module.js et header.css, annonce à confirmer avec VoiceOver. M-449598 réfuté dans le code ; M-449391, M-449581, M-449323 requalifiés (rôle lien pertinent). Boutons « Retour » ajoutés par la contre-vérification."
+    "note": "Case « Afficher » confirmée (code + rendu). Zone du menu : mécanisme confirmé dans dsfr.module.js et header.css, annonce à confirmer avec VoiceOver. M-449598 réfuté dans le code ; M-449391, M-449581, M-449323 requalifiés (rôle lien pertinent). Boutons « Retour » ajoutés par la contre-vérification. M-449363 (menu FAQ) reclassée depuis 12.6 à la demande de l'auditrice."
    },
    "probleme": {
     "bref": "Plusieurs éléments interactifs sont mal restitués par le lecteur d'écran : rôle ou nom trompeur, zone vide annoncée « cliquable », liens qui agissent comme des boutons.",
@@ -5409,7 +5431,7 @@
      "Connexion, case « Afficher » du mot de passe : elle est annoncée comme un interrupteur, et son nom passe à « Masquer le mot de passe, activé », ce qui contredit son état.",
      "Toutes les pages, sous l'en-tête : le lecteur d'écran annonce une zone « cliquable » vide, celle du menu mobile quand il n'est pas affiché.",
      "Accueil, FAQ et connexion : « Consultez le détail des interactions », « Consulter l'aide en ligne » et le menu des rubriques sont des liens qui agissent en boutons.",
-     "FAQ et Historique des interactions : le bouton « Retour » ouvre une autre page ; dans l'historique, la tabulation s'arrête en plus sur un élément sans nom.",
+     "FAQ : le menu des rubriques est annoncé « Menu latéral », nom qui ne dit pas son contenu ; le bouton « Retour » ouvre une autre page, comme dans l'historique.",
      "Connexion, « Nouveau mot de passe » et « Mot de passe oublié » : le champ annonce une liste de suggestions absente, le bouton désigne un panneau qui n'existe pas."
     ]
    }

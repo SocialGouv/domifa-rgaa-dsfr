@@ -43,7 +43,7 @@ function controle(id, p, t) {
   if (t) {
     const m = tout.match(AVIS);
     if (m && t.constatsAudit?.length && /^NC/.test(Object.values(t.audits || {})[0] || "")) e.push(`l'audit juge ce critère non conforme : pas d'avis « ${m[0]} » dans ce bloc`);
-    if (!t.constatsAudit?.length && !/^Repéré à la lecture du code/.test(bref)) e.push("ticket hors audit : bref doit commencer par « Repéré à la lecture du code : »");
+    if (!t.constatsAudit?.length && !t.araEnAttente && !/^Repéré à la lecture du code/.test(bref)) e.push("ticket hors audit : bref doit commencer par « Repéré à la lecture du code : »");
   }
   return e;
 }
