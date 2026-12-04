@@ -971,6 +971,8 @@ function setSpace(sp) {
   document.getElementById("sp-title").textContent = SP[sp].label;
   document.title = "Suivi RGAA " + SP[sp].label;
   if (typeof F !== "undefined") F = blankF();
+  // changement d'espace : les filtres et le ticket ouvert de l'autre espace ne s'appliquent plus (sinon la liste peut rester vide)
+  try { RC_F = undefined; TK_SEL = null; TK_F = ""; TK_O = ""; } catch (e) {}
 }
 
 /* ---------- état de suivi (localStorage) ---------- */
