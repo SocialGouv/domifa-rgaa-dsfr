@@ -1065,7 +1065,7 @@ function auditRate(src) {
 
 /* ---------- navigation : trois vues (PO, auditrice, dév), chacune avec son menu ---------- */
 const ROLES = {
-  po: { label: "Suivi", home: "suivi", nav: [["suivi", "Critères"], ["pilotage", "Objectif & plan"], ["recette", "Tickets"], ["livraisons", "Suivi des livraisons"]] },
+  po: { label: "Suivi", home: "suivi", nav: [["suivi", "Critères"], ["recette", "Tickets"], ["livraisons", "Suivi des livraisons"]] },
 };
 let ROLE = (() => { try { const r = localStorage.getItem("rgaa-role"); return ROLES[r] ? r : "po"; } catch (e) { return "po"; } })();
 function setRole(r) {
@@ -1079,7 +1079,7 @@ function route() {
   let v = raw;
   if (SP[parts[0]]) { setSpace(parts[0]); v = parts[1] || ""; } else setSpace(SPACE);
   if (!$("#nav a")) setRole(ROLE);
-  if (!v) v = ROLES[ROLE].home;
+  if (!v || ["pilotage", "synthese"].includes(v)) v = ROLES[ROLE].home;
   if ((v === "recette" || v === "tickets") && parts[2]) TK_SEL = decodeURIComponent(parts[2]);
   if (v === "recette" || v === "tickets") { TK_VUE = "po"; try { localStorage.setItem("rgaa-tk-vue", TK_VUE); } catch (e) {} }
   if (v === "criteres") { const r = document.getElementById("vw-critere"); if (r) r.checked = true; }
@@ -2543,7 +2543,7 @@ function rSuivi() {
       desc: `Depuis l'audit. Corrigé dans le code en production, pas encore recetté${AE.gone.length ? ` · ${AE.gone.length} critère${AE.gone.length > 1 ? "s" : ""} devenu${AE.gone.length > 1 ? "s" : ""} non applicable${AE.gone.length > 1 ? "s" : ""} (sur ${app})` : ""}` })
     + kpiCard({ label: "Validé", value: ok + " %", desc: `${n("ok")} critère${n("ok") > 1 ? "s" : ""} corrigé${n("ok") > 1 ? "s" : ""} et recetté${n("ok") > 1 ? "s" : ""}` })
     + kpiCard({ label: "Objectif", value: obj + " %", delta: ok >= obj ? "atteint" : `${obj - ok} pts à gagner`, tone: ok >= obj ? "up" : "info",
-      desc: `Encore ${reste} critère${reste > 1 ? "s" : ""} à faire valider · <a href="#${SPACE}/pilotage">voir le plan</a>` });
+      desc: `Encore ${reste} critère${reste > 1 ? "s" : ""} à faire valider` });
   $("#cr-legend").innerHTML = Object.entries(CR_ST).filter(([k]) => n(k)).map(([k, [l, d]]) =>
     `<li><button type="button" class="fr-tag" data-crf="${k}" aria-pressed="${CR_F.has(k)}" title="${d}"><span class="cr-dot st-${k}" aria-hidden="true"></span>${l} (${n(k)})</button></li>`).join("")
     + (CR_F.size ? `<li><button type="button" class="fr-tag fr-icon-close-line fr-tag--icon-left" data-crf="">Tout afficher</button></li>` : "");
