@@ -1823,9 +1823,10 @@ const scrLink = (r, txt = r) => { const u = preprodUrl(r); const label = String(
 const ROUTE_RE = /(?:mon:)?(\/[a-z0-9\-\/:]*[a-z0-9:])/gi;
 const routesHtml = str => { let out = "", last = 0; String(str).replace(ROUTE_RE, (m, r, i) => { out += esc(String(str).slice(last, i)) + scrLink(r); last = i + m.length; return m; }); return out + esc(String(str).slice(last)); };
 const routesTxt = str => String(str).replace(ROUTE_RE, (m, r) => preprodUrl(r) || m);
+const scrNom = r => r === "*" ? "Toutes les pages du site" : scrLink(r, scrLabel(r) || r);
 const fauxNote = list => list.some(([r]) => /:[a-zA-Z]/.test(r)) ? `<p class="scr-note">Liens vers le site de recette. Les numéros de dossier (${FAUX.id}…) sont fictifs : remplacez-les par un dossier de test.</p>` : "";
 const scrCols = (list, fmt) => { const a = list.filter(x => x[1]), n = list.filter(x => !x[1]);
-  return `<div class="scr-cols">${[[a, "Écrans audités", "fr-icon-eye-line"], [n, "Jamais audités", "fr-icon-eye-off-line"]].filter(x => x[0].length).map(([l, h, i]) => `<div><p class="scr-h"><span class="${i} fr-icon--sm" aria-hidden="true"></span> ${h} (${l.length})</p><ul>${l.map(fmt).join("")}</ul></div>`).join("")}</div>`; };
+  return `<div class="scr-cols">${[[a, "Écrans audités", "fr-icon-eye-line"], [n, "Pages non mentionnées dans l'audit, trouvées par ultra11y", "fr-icon-eye-off-line"]].filter(x => x[0].length).map(([l, h, i]) => `<div><p class="scr-h"><span class="${i} fr-icon--sm" aria-hidden="true"></span> ${h} (${l.length})</p><ul>${l.map(fmt).join("")}</ul></div>`).join("")}</div>`; };
 const vueBar = (t, exports) => `<div class="tk-vbar">
   <details class="tk-more"><summary>Exporter</summary><div class="tk-more-in">
     ${t ? `<button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-clipboard-line fr-btn--icon-left" data-ntcopy="${esc(t.id)}|${TK_VUE === "po" ? "rc" : "dev"}">Copier ce ticket pour Notion</button><span class="nt-ok" aria-live="polite" id="ntok-${TK_VUE === "po" ? "rc" : "dev"}-${esc(t.id)}"></span>` : ""}
@@ -1948,12 +1949,12 @@ function tkDetail(t, embed = false) {
   const screens = tkScreens(t);
   const sec = (ico, title, body, extra = "") => `<section class="tk-sec"><h4><span class="${ico}" aria-hidden="true"></span>${title}${extra}</h4>${body}</section>`;
   return `${embed ? "" : tkHeader(t) + etatBar(t, "dev") + `<p class="tk-bref">${esc(t.resume)}</p>`}
-    ${screens.length ? `<div class="tk-scrwrap">${scrCols(screens, ([r]) => `<li>${routesHtml(r)}</li>`)}${fauxNote(screens)}</div>` : ""}
+    ${screens.length ? `<div class="tk-scrwrap">${scrCols(screens, ([r]) => `<li>${scrNom(r)}</li>`)}${fauxNote(screens)}</div>` : ""}
     ${embed ? "" : rcDecision(t, true)}
     ${t.actions.length ? sec("fr-icon-todo-line", "À faire" + (p.nTodo ? ` (${p.todo}/${p.nTodo})` : ""), `<ul class="tk-todo">${t.actions.map((a, i) => { const [f, txt] = splitFile(a); return `<li><input type="checkbox" id="td-${esc(t.id)}-${i}" data-tktodo="${esc(t.id)}|${i}" ${st.todo[i] ? "checked" : ""}><label for="td-${esc(t.id)}-${i}">${esc(txt.charAt(0).toUpperCase() + txt.slice(1))}</label>${f ? fref(f) : ""}</li>`; }).join("")}</ul>`, ` <span class="tk-h-act"><button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-clipboard-line fr-btn--icon-left" data-ntcopy="${esc(t.id)}|agent" title="Copie le ticket avec les fichiers et lignes, à coller dans un agent de code">Copier pour un agent</button><span class="nt-ok" aria-live="polite" id="ntok-agent-${esc(t.id)}"></span></span>`) : ""}
     ${t.tests.length ? sec("fr-icon-test-tube-line", "Comment tester", `<p class="small fr-mb-1w">Sur le site de recette, une fois la correction déployée. Le PO refera les mêmes vérifications.</p>${testSteps(t, false)}`) : ""}
     ${t.acceptation.length ? sec("fr-icon-checkbox-circle-line", "Critères d'acceptation", `<ul class="small">${t.acceptation.map(a => `<li>${esc(a)}</li>`).join("")}</ul>`) : ""}
-    ${t.constatsCode.length ? sec("fr-icon-search-line", "Ce qu'on a trouvé dans le code", `<div class="tk-finds">${t.constatsCode.map(c => `<div class="tk-find ${c.audite ? "" : "na"}"><div><p class="fr-mb-1v"><span class="tk-route">${routesHtml(c.route)}</span> <span class="tk-badge ${c.audite ? "" : "na"}">${c.audite ? "écran audité" : "jamais audité"}</span>${cAjout(c) ? ` <span class="tk-badge aj">ajouté, hors audit</span>` : ""}</p><p class="fr-mb-0">${esc(c.constat)}</p></div>${fref(c.fichier, c.ligne)}</div>`).join("")}</div>`, ` <span class="tk-ref">${esc(t.ref)}</span>`) : ""}
+    ${t.constatsCode.length ? sec("fr-icon-search-line", "Ce qu'on a trouvé dans le code", `<div class="tk-finds">${t.constatsCode.map(c => `<div class="tk-find ${c.audite ? "" : "na"}"><div><p class="fr-mb-1v"><span class="tk-route">${routesHtml(c.route)}</span> <span class="tk-badge ${c.audite ? "" : "na"}">${c.audite ? "écran audité" : "non mentionné dans l'audit"}</span>${cAjout(c) ? ` <span class="tk-badge aj">ajouté, hors audit</span>` : ""}</p><p class="fr-mb-0">${esc(c.constat)}</p></div>${fref(c.fichier, c.ligne)}</div>`).join("")}</div>`, ` <span class="tk-ref">${esc(t.ref)}</span>`) : ""}
     <details class="tk-sec tk-off"><summary><span class="fr-icon-file-text-line" aria-hidden="true"></span> Preuves : audits, captures, fiabilité de l'analyse</summary>
     ${sec("fr-icon-file-text-line", "Ce que disent les audits", `<div class="tk-audits">${Object.entries(t.audits).map(([k, x]) => `<div><small>${SRC[k]}</small><b>${esc(x)}</b></div>`).join("")}</div>${t.constatsAudit.length ? `<p class="small fr-mt-1w fr-mb-0">Remarques : ${t.constatsAudit.map(id => `<button class="linkish" data-open="${esc(id)}">${esc(id)}</button> ${esc(ITEM[id]?.title?.slice(0, 80) || "")}`).join(" · ")}</p>` : ""}`)}
     ${shotsSec(t, "Captures de l'audit")}
@@ -1967,7 +1968,7 @@ function tkMd(t) {
     `**Espace** : ${SP[t.espace].label} · **Verdict** : ${TK_V[t.verdict].l}${TK_ORIG[tkOrig(t)] ? ` · **Origine** : ${TK_ORIG[tkOrig(t)][0]}` : ""}${t.priorite ? ` · **Priorité** : ${t.priorite}` : ""}${t.effort ? ` · **Charge** : ${t.effort}` : ""} · **Code lu** : ${t.ref}`, "",
     `> RGAA ${t.critere} — ${CRIT[t.critere]?.title || ""}`, "", t.resume, "",
     "## Ce que disent les audits", ...Object.entries(t.audits).map(([k, v]) => `- ${SRC[k]} : ${v}`), ...t.constatsAudit.map(id => `- ${id} : ${ITEM[id]?.title || ""}`), "",
-    ...(t.constatsCode.length ? ["## Constats dans le code", ...t.constatsCode.map(c => `- **${routesTxt(c.route)}** (${c.audite ? "écran audité" : "jamais audité"}) — ${c.constat}  \n  \`${c.fichier}:${c.ligne}\``), ""] : []),
+    ...(t.constatsCode.length ? ["## Constats dans le code", ...t.constatsCode.map(c => `- **${routesTxt(c.route)}** (${c.audite ? "écran audité" : "non mentionné dans l'audit"}) — ${c.constat}  \n  \`${c.fichier}:${c.ligne}\``), ""] : []),
     ...(t.actions.length ? ["## À faire", ...t.actions.map(a => `- [ ] ${a}`), ""] : []),
     ...(t.tests.length ? ["## Tests à effectuer", "| Test | Écran | Comment | Outil | Attendu |", "|---|---|---|---|---|", ...t.tests.map(x => `| ${x.ref} | ${routesTxt(x.ecran)} | ${x.comment.replace(/\|/g, "/")} | ${x.outil} | ${x.attendu} |`), ""] : []),
     ...(t.acceptation.length ? ["## Critères d'acceptation", ...t.acceptation.map(a => `- ${a}`), ""] : []),
@@ -2029,8 +2030,9 @@ function rcMd(t) {
   return [`# [RGAA ${t.critere}] ${t.titre}`, "",
     `**Espace** : ${SP[t.espace].label} · **Verdict** : ${TK_V[t.verdict].l}${TK_ORIG[tkOrig(t)] ? ` · **Origine** : ${TK_ORIG[tkOrig(t)][0]}` : ""}${t.priorite ? ` · **Priorité** : ${t.priorite}` : ""} · **Critère** : RGAA ${t.critere}, ${CRIT[t.critere]?.title || ""}`, "",
     ...(t.araFaitFoi ? ["> **L'audit Ara fait foi.** " + t.araFaitFoi, ""] : []),
-    t.araFaitFoi ? "## Avis de l'analyse outillée" : "## Ce qui posait problème", t.resume, "",
-    ...(scr.length ? ["## Où vérifier", ...scr.map(([r, a]) => `- ${rcRouteTxt(r)}${a ? "" : " — jamais audité"}${rcAcces(r) ? " — " + rcAcces(r) : ""}`), ""] : []),
+    ...(t.probleme ? ["## Ce qui posait problème", "**" + t.probleme.bref + "**", "", ...t.probleme.points.map(p => "- " + p), ""] : []),
+    ...(t.probleme && !t.araFaitFoi ? [] : [t.araFaitFoi ? "## Avis de l'analyse outillée" : "## Ce qui posait problème", t.resume, ""]),
+    ...(scr.length ? ["## Où vérifier", ...scr.map(([r, a]) => `- ${rcRouteTxt(r)}${a ? "" : " — non mentionné dans l'audit"}${rcAcces(r) ? " — " + rcAcces(r) : ""}`), ""] : []),
     ...(t.tests.length ? ["## Vérifications", "| # | Écran | Ce qu'il faut faire | Outil | Attendu |", "|---|---|---|---|---|", ...t.tests.map((x, i) => `| ${i + 1} | ${cell(routesTxt(x.ecran))} | ${cell(x.comment)} | ${cell(x.outil)} | ${cell(x.attendu)} |`), "", ...t.tests.map((x, i) => `- [ ] Vérification ${i + 1} OK`), ""] : []),
     ...(t.acceptation.length ? ["## Critères d'acceptation", ...t.acceptation.map(a => `- [ ] ${a}`), ""] : []),
     ...(tkShots(t).length ? ["## Avant correction : captures de l'audit", "_À glisser dans la page depuis l'outil de suivi (onglet Recette) :_", ...tkShots(t).map(x => `- ${x.id} (${x.page}) : ${x.titre} — ${location.origin}/${x.src}`), ""] : []),
@@ -2156,9 +2158,10 @@ function rcDetail(t) {
   return `${tkHeader(t)}
     ${etatBar(t, "po")}
     ${t.araFaitFoi ? `<div class="fr-callout fr-callout--orange-terre-battue fr-py-2w fr-mb-2w"><p class="fr-callout__title fr-text--md fr-mb-1v">L'audit Ara fait foi</p><p class="fr-callout__text fr-text--sm">${esc(t.araFaitFoi)}</p></div>` : ""}
-    ${sec("fr-icon-error-warning-line", t.araFaitFoi ? "Avis de l'analyse outillée" : "Ce qui posait problème", `<p class="fr-mb-0">${esc(t.resume)}</p>`)}
+    ${t.probleme ? sec("fr-icon-error-warning-line", "Ce qui posait problème", `<p class="fr-mb-1w"><strong>${esc(t.probleme.bref)}</strong></p><ul class="fr-mb-0">${t.probleme.points.map(p => { const i = p.indexOf(" : "); return `<li>${i > 0 ? `<strong>${esc(p.slice(0, i))}</strong> : ${esc(p.slice(i + 3))}` : esc(p)}</li>`; }).join("")}</ul>`) : ""}
+    ${t.probleme && !t.araFaitFoi ? "" : sec("fr-icon-error-warning-line", t.araFaitFoi ? "Avis de l'analyse outillée" : "Ce qui posait problème", `<p class="fr-mb-0">${esc(t.resume)}</p>`)}
     ${shotsSec(t, "Avant correction : captures de l'audit")}
-    ${scr.length ? sec("fr-icon-eye-line", "Où vérifier", scrCols(scr, ([rt]) => `<li>${rt === "*" ? "Toutes les pages du site" : (scrLabel(rt) ? esc(scrLabel(rt)) + " : " : "") + scrLink(rt, preprodUrl(rt) || rt)}${rcAcces(rt) ? ` <span class="muted">· ${rcAcces(rt)}</span>` : ""}</li>`) + `<p class="scr-note"><strong>Site de recette :</strong> <a href="${PREPROD[SPACE]}" target="_blank" rel="noopener" title="${PREPROD[SPACE]} - nouvelle fenêtre">${PREPROD[SPACE]}</a>. Les liens ci-dessus y mènent.</p>` + fauxNote(scr)) : ""}
+    ${scr.length ? sec("fr-icon-eye-line", "Où vérifier", scrCols(scr, ([rt]) => `<li>${scrNom(rt)}${rcAcces(rt) ? ` <span class="muted">· ${rcAcces(rt)}</span>` : ""}</li>`) + `<p class="scr-note"><strong>Site de recette :</strong> <a href="${PREPROD[SPACE]}" target="_blank" rel="noopener" title="${PREPROD[SPACE]} - nouvelle fenêtre">${PREPROD[SPACE]}</a>. Les liens ci-dessus y mènent.</p>` + fauxNote(scr)) : ""}
     ${t.tests.length ? sec("fr-icon-test-tube-line", `Vérifications (${Object.values(ts).filter(x => x === "ok").length}/${t.tests.length})`, testSteps(t, true)) : ""}
     ${t.acceptation.length ? sec("fr-icon-checkbox-circle-line", "Critères d'acceptation", `<ul class="tk-todo">${t.acceptation.map((a, i) => `<li><input type="checkbox" id="rca-${esc(t.id)}-${i}" data-rcacc="${esc(t.id)}|${i}" ${r.acc[i] ? "checked" : ""}><label for="rca-${esc(t.id)}-${i}">${esc(a)}</label></li>`).join("")}</ul>`) : ""}
     ${tkRemarques(t)}
